@@ -1,0 +1,110 @@
+/** Componente/tipología del plan de estudios (Acuerdo 30 de 2016). */
+export type Componente = 'FO' | 'FOpt' | 'DO' | 'DOpt' | 'LE' | 'TG' | 'NIV'
+
+/**
+ * Un dato es 'confirmado' cuando sale del SIA o de un programa de asignatura
+ * verificado; 'inferido' cuando se reconstruyó de la estructura estándar del
+ * plan (el diagrama de flujo del PDF, la malla sugerida) y puede estar mal.
+ * Nunca se muestra un dato inferido como si fuera confirmado — ver CLAUDE.md.
+ */
+export type Fuente = 'confirmado' | 'inferido'
+
+export interface Asignatura {
+  /** Código SIA. Para materias sin código real (plantillas de optativa) se usa un slug tipo 'OPT-FIS'. */
+  c: string
+  /** Nombre. */
+  n: string
+  /** Créditos. */
+  cr: number
+  /** Componente/tipología. */
+  k: Componente
+  /** Semestre sugerido en la malla (1-10; 0 = nivelación). */
+  s: number
+  /**
+   * Códigos de los prerrequisitos, reconstruidos de la estructura estándar
+   * del plan (no del SIA): son siempre `fuente: 'inferido'` a este nivel de
+   * catálogo. Un override del usuario en Ajustes (ver `logic.ts`,
+   * `fuentePrerrequisitos`) es lo único que los vuelve 'confirmado'.
+   */
+  p: string[]
+  /** Créditos mínimos aprobados del plan (180) para poder inscribirla, si aplica (Taller de proyectos, Trabajo de grado). Siempre 'inferido'; el porqué va en `nota`. */
+  minCr?: number
+  /** Nota aclaratoria para el usuario (p. ej. umbral estimado, única oportunidad). */
+  nota?: string
+  /** Es una plantilla de optativa (el detalle real de opciones vive en OPTATIVAS). */
+  opt?: boolean
+  /** Agregada por el usuario en Ajustes (no viene del catálogo base). */
+  custom?: boolean
+}
+
+/** Estado registrado de una asignatura ya cursada o en curso. */
+export interface Registro {
+  e: 'aprobada' | 'reprobada' | 'curso'
+  /** Nota final 0.0–5.0. null si fue aprobada por validación/suficiencia. */
+  g: number | null
+  /** Periodo, formato '2026-1S' / '2026-2S'. */
+  per: string
+  /** Aprobada por validación por suficiencia (sin nota, no entra al PAPA). */
+  val?: boolean
+}
+
+/** Historial completo del estudiante: código de asignatura -> registro. */
+export type Historial = Record<string, Registro>
+
+export interface Evaluacion {
+  n: string
+  /** Peso porcentual (0-100). */
+  w: number | null
+  /** Nota 0.0-5.0, o null si aún no se califica. */
+  g: number | null
+  /** Fecha ISO 'YYYY-MM-DD', o '' si no se conoce. */
+  f: string
+  /** Origen de `f`. Las fechas de fuente 'inferido' están estimadas por semana del calendario, no confirmadas. */
+  fuenteF: Fuente
+}
+
+export interface Asistencia {
+  /** Sesiones totales del semestre. */
+  tot: number
+  /** Tope de faltas permitido, como porcentaje de `tot` (institucional: 20; puede ser más estricto por asignatura). */
+  lim: number
+  /** Faltas usadas hasta ahora. */
+  f: number
+  nota?: string
+}
+
+export interface BloqueHorario {
+  c: string
+  /** Día de la semana, o '' si no se conoce (ver `fuenteD`). */
+  d: string
+  /** Origen de `d`. Las horas/grupo/salón salen del PDF del SIA; los días casi siempre no. */
+  fuenteD: Fuente
+  /** Hora inicio 'HH:MM'. */
+  i: string
+  /** Hora fin 'HH:MM'. */
+  f: string
+  a?: string
+}
+
+export interface SemestrePlan {
+  /** Nombre del periodo, p. ej. '2027-1S'. */
+  n: string
+  /** Códigos de las asignaturas planeadas ('LE' = cupo de libre elección sin definir). */
+  c: string[]
+}
+
+export type EstadoAsignatura = 'aprobada' | 'reprobada' | 'curso' | 'disponible' | 'bloqueada'
+
+export interface OpcionOptativa {
+  c: string
+  n: string
+  cr: number
+  rec?: string
+}
+
+export interface GrupoOptativas {
+  /** Código de la plantilla que reemplaza (p. ej. 'OPT-FIS'). */
+  slot: string
+  t: string
+  l: OpcionOptativa[]
+}
