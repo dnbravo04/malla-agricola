@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { CuentaHeader } from './components/CuentaHeader'
 import { Kpis } from './components/Kpis'
+import { MigrationBanner } from './components/MigrationBanner'
 import { Tabs, type TabId } from './components/Tabs'
 import { ToastProvider } from './components/Toast'
 import {
@@ -16,10 +18,12 @@ import { Notas } from './features/notas'
 import { Optativas } from './features/optativas'
 import { Planeador } from './features/planeador'
 import { Semestre } from './features/semestre'
+import { AuthProvider, useAuth } from './lib/AuthContext'
 import { AppStateProvider, useAppState } from './storage/AppStateContext'
 
 function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId) => void }) {
   const { historial, catalogo, config } = useAppState()
+  const { usuario } = useAuth()
   const todas = catalogoCompleto(catalogo.valor.custom)
   const resultadoPapa = papa(todas, historial.valor)
   const aprobados = creditosAprobadosDelPlan(todas, historial.valor)
@@ -34,10 +38,17 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
           <h1 className="text-xl font-semibold">Ingeniería Agrícola — plan 2016 (Acuerdo 30)</h1>
           <p className="text-xs text-tinta-2">UNAL Bogotá · 180 créditos del plan + 16 de nivelación</p>
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-start gap-8">
           <Kpis papa={resultadoPapa.papa} aprobados={aprobados} enCurso={enCurso} pendientes={180 - aprobados} margenCupo={disponibles} />
+          <CuentaHeader />
         </div>
       </header>
+
+      {usuario && (
+        <div className="mt-3.5">
+          <MigrationBanner uid={usuario.uid} />
+        </div>
+      )}
 
       <Tabs activa={tab} onCambiar={onCambiarTab} />
 
@@ -55,11 +66,13 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
 function App() {
   const [tab, setTab] = useState<TabId>('malla')
   return (
-    <AppStateProvider>
-      <ToastProvider>
-        <Contenido tab={tab} onCambiarTab={setTab} />
-      </ToastProvider>
-    </AppStateProvider>
+    <AuthProvider>
+      <AppStateProvider>
+        <ToastProvider>
+          <Contenido tab={tab} onCambiarTab={setTab} />
+        </ToastProvider>
+      </AppStateProvider>
+    </AuthProvider>
   )
 }
 

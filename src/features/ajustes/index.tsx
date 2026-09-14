@@ -5,10 +5,13 @@ import { COMP } from '../../domain/data'
 import { catalogoCompleto, creditosDisponibles, creditosPendientesPorAprobar, fuentePrerrequisitos, porCodigo, prerrequisitos } from '../../domain/logic'
 import { importarRespaldoPrototipo } from '../../domain/importador'
 import type { Componente } from '../../domain/types'
+import { useAuth } from '../../lib/AuthContext'
 import { useAppState } from '../../storage/AppStateContext'
+import { borrarDatosLocales } from '../../storage/idb'
 
 export function Ajustes() {
   const { historial, catalogo, plan, semestre, config } = useAppState()
+  const { usuario } = useAuth()
   const mostrarToast = useToast()
   const todas = catalogoCompleto(catalogo.valor.custom)
 
@@ -94,6 +97,26 @@ export function Ajustes() {
 
   return (
     <section className="flex flex-col gap-4">
+      {usuario && (
+        <div className="rounded-lg border border-linea bg-blanco p-3.5">
+          <h2 className="text-base font-semibold">Cuenta</h2>
+          <p className="mt-1 text-sm text-tinta-2">
+            Sesión iniciada como <b>{usuario.email}</b>. Tus datos viven en la nube; este dispositivo también guarda una
+            copia local de cuando eras invitado (si la hubo).
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirm('¿Borrar los datos guardados en este dispositivo como invitado? Tu cuenta en la nube no se toca.')) return
+              borrarDatosLocales().then(() => mostrarToast('Datos locales de invitado borrados'))
+            }}
+            className="mt-2 rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido"
+          >
+            Borrar datos locales de invitado
+          </button>
+        </div>
+      )}
+
       <div className="rounded-lg border border-linea bg-blanco p-3.5">
         <h2 className="text-base font-semibold">Cupo de créditos</h2>
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
