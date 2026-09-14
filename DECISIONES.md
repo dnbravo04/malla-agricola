@@ -41,3 +41,11 @@ Registro de decisiones que no estaban explícitas en el pedido original, con el 
 ## Hito 3
 
 **`Asistencia.f` (contador) se reemplaza por `Asistencia.faltas` (arreglo con fecha), no se puede migrar.** La regla 1 del pedido original pide fecha por falta, no solo un número. Un contador viejo no tiene fechas que reconstruir, así que al importar un respaldo del prototipo (o leer datos de antes de este cambio) las faltas quedan en `[]` — se pierde el conteo, nunca se inventan fechas que no existían.
+
+**`usePersistedState` (IndexedDB local) ahora combina con el valor inicial al leer, igual que `useFirestoreState`.** Antes reemplazaba el documento guardado tal cual; un documento `plan` guardado antes de `snapshotsPapa` habría llegado sin ese campo y tronado en el primer `.map()`. Encontrado al agregar la regla 3 de este hito — no era un problema específico de esa regla, sino un hueco general que cualquier campo nuevo futuro iba a volver a pisar.
+
+**Notificaciones: `vite-plugin-pwa` pasa de `generateSW` a `injectManifest`**, con un service worker propio (`src/sw.ts`) que hace tanto el precache de Workbox como el manejo de push de Firebase Messaging — un solo service worker, no dos compitiendo por el control de la página. `src/sw.ts` necesita su propio `tsconfig.sw.json` (lib `WebWorker`, no `DOM`) porque un mismo proyecto de TypeScript no puede mezclar los tipos globales de página y de service worker.
+
+**La Cloud Function no comparte código con el app Vite.** `functions/` es un proyecto de Node separado (scaffold de `firebase init`, antes sin usar); `diasHasta` se reimplementó ahí en 6 líneas en vez de montar un paquete compartido — para una función así de chica, la duplicación es más simple de mantener que la infraestructura de un monorepo.
+
+**Tokens de push inválidos se borran solos.** Si Firebase Messaging responde `registration-token-not-registered` (el usuario desinstaló la PWA, limpió el navegador, etc.), la función borra ese token de `fcmTokens` para no seguir intentando enviarle para siempre.

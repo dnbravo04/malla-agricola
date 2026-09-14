@@ -10,6 +10,7 @@ import type { Componente } from '../../domain/types'
 import { useAuth } from '../../lib/AuthContext'
 import { useAppState } from '../../storage/AppStateContext'
 import { borrarDatosLocales } from '../../storage/idb'
+import { NotificacionesToggle } from './NotificacionesToggle'
 
 export function Ajustes() {
   const { historial, catalogo, plan, semestre, config } = useAppState()
@@ -133,6 +134,7 @@ export function Ajustes() {
           >
             Borrar datos locales de invitado
           </button>
+          <NotificacionesToggle uid={usuario.uid} />
         </div>
       )}
 
