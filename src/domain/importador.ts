@@ -1,12 +1,13 @@
+import type { CatalogoDoc, ConfigDoc, PlanDoc, SemestreDoc } from './documentos'
 import type { OverridesPrerrequisitos } from './logic'
 import type { Asignatura, Asistencia, BloqueHorario, Evaluacion, Historial, SemestrePlan } from './types'
 
 export interface DatosImportados {
-  config: { metaPapa: number; maxCr: number; notaSup: number; cupo: number; adic: number; disp: number }
+  config: ConfigDoc
   historial: Historial
-  semestre: { evals: Record<string, Evaluacion[]>; asist: Record<string, Asistencia>; horario: BloqueHorario[] }
-  plan: { plan: SemestrePlan[]; sim: { c: string; g: number } }
-  catalogo: { custom: Asignatura[]; pre: OverridesPrerrequisitos }
+  semestre: SemestreDoc
+  plan: PlanDoc
+  catalogo: CatalogoDoc
 }
 
 export type ResultadoImportacion = { ok: true; datos: DatosImportados } | { ok: false; error: string }
