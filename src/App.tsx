@@ -9,6 +9,7 @@ import {
   creditosPendientesPorAprobar,
   papa,
 } from './domain/logic'
+import { Horario } from './features/horario'
 import { Malla } from './features/malla'
 import { Notas } from './features/notas'
 import { Planeador } from './features/planeador'
@@ -42,7 +43,8 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
       {tab === 'semestre' && <Semestre />}
       {tab === 'plan' && <Planeador />}
       {tab === 'notas' && <Notas />}
-      {tab !== 'malla' && tab !== 'semestre' && tab !== 'plan' && tab !== 'notas' && (
+      {tab === 'horario' && <Horario />}
+      {tab !== 'malla' && tab !== 'semestre' && tab !== 'plan' && tab !== 'notas' && tab !== 'horario' && (
         <p className="text-sm text-tinta-2">Esta pantalla se construye en el siguiente paso de Hito 1.</p>
       )}
     </div>
