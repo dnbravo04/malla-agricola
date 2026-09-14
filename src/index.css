@@ -1,1 +1,32 @@
 @import "tailwindcss";
+
+/* Paleta del prototipo, mapeada como tokens de color de Tailwind (bg-papel, text-riego, border-oxido, etc.). */
+@theme {
+  --color-papel: #eef0e4;
+  --color-papel-2: #e3e7d6;
+  --color-tinta: #1d2419;
+  --color-tinta-2: #55604f;
+  --color-linea: #c9cfb8;
+  --color-surco: #6b4f2a;
+  --color-riego: #2b6c8c;
+  --color-riego-2: #d6e6ee;
+  --color-brote: #4a7c34;
+  --color-brote-2: #dcebd0;
+  --color-sol: #c48a15;
+  --color-sol-2: #f6e7bf;
+  --color-oxido: #a33b2c;
+  --color-oxido-2: #f1d3cc;
+  --color-piedra: #9ba192;
+  --color-piedra-2: #dee1d6;
+  --color-blanco: #fafbf6;
+  --color-plan: #7b5ea7;
+  --color-plan-2: #e6dff2;
+
+  --font-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+body {
+  background-color: var(--color-papel);
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+}
