@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { guardarDocumento, leerDocumento } from './idb'
 
-export type EstadoGuardado = 'cargando' | 'guardando' | 'guardado' | 'error'
+/**
+ * `sincronizado` y `sin_conexion` solo los produce `useFirestoreState` (Hito
+ * 2) — este hook local no depende de red, así que se queda en `guardado`.
+ */
+export type EstadoGuardado = 'cargando' | 'guardando' | 'guardado' | 'sincronizado' | 'sin_conexion' | 'error'
 
 const DEBOUNCE_MS = 600
 

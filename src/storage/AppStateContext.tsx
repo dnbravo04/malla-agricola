@@ -11,7 +11,9 @@ import {
   type SemestreDoc,
 } from '../domain/documentos'
 import type { Historial } from '../domain/types'
-import { usePersistedState, type EstadoGuardado } from './usePersistedState'
+import { useAuth } from '../lib/AuthContext'
+import type { EstadoGuardado } from './usePersistedState'
+import { useSectionState } from './useSectionState'
 
 export interface Seccion<T> {
   valor: T
@@ -30,11 +32,14 @@ export interface AppState {
 const AppStateContext = createContext<AppState | null>(null)
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [config, setConfig, estadoConfig] = usePersistedState('config', CONFIG_INICIAL)
-  const [historial, setHistorial, estadoHistorial] = usePersistedState<Historial>('historial', HISTORIAL_INICIAL)
-  const [semestre, setSemestre, estadoSemestre] = usePersistedState('semestre', SEMESTRE_INICIAL)
-  const [plan, setPlan, estadoPlan] = usePersistedState('plan', PLAN_INICIAL)
-  const [catalogo, setCatalogo, estadoCatalogo] = usePersistedState('catalogo', CATALOGO_INICIAL)
+  const { usuario } = useAuth()
+  const uid = usuario?.uid ?? null
+
+  const [config, setConfig, estadoConfig] = useSectionState('config', CONFIG_INICIAL, uid)
+  const [historial, setHistorial, estadoHistorial] = useSectionState<Historial>('historial', HISTORIAL_INICIAL, uid)
+  const [semestre, setSemestre, estadoSemestre] = useSectionState('semestre', SEMESTRE_INICIAL, uid)
+  const [plan, setPlan, estadoPlan] = useSectionState('plan', PLAN_INICIAL, uid)
+  const [catalogo, setCatalogo, estadoCatalogo] = useSectionState('catalogo', CATALOGO_INICIAL, uid)
 
   const value: AppState = {
     config: { valor: config, set: setConfig, estado: estadoConfig },
