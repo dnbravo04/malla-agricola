@@ -30,8 +30,8 @@ export function PeriodoCard({
   excedeTope: boolean
   onRenombrar: (nombre: string) => void
   onEliminarPeriodo: () => void
-  onQuitarItem: (codigo: string) => void
-  onMoverItem: (codigo: string, aPeriodo: number) => void
+  onQuitarItem: (posicion: number) => void
+  onMoverItem: (posicion: number, aPeriodo: number) => void
   onAgregarItem: (codigo: string) => void
 }) {
   const nombre = useDraftValue(periodo.n, onRenombrar)
@@ -56,12 +56,12 @@ export function PeriodoCard({
         </button>
       </h3>
 
-      {periodo.c.map((codigo) => {
+      {periodo.c.map((codigo, posicion) => {
         const x = codigo === 'LE' ? null : porCodigo(todas, codigo)
         const invalido = invalidos.includes(codigo)
         return (
           <div
-            key={codigo}
+            key={`${codigo}-${posicion}`}
             className={`flex items-center justify-between gap-1.5 rounded-md border border-l-4 px-1.5 py-1 text-xs ${
               invalido ? 'border-oxido border-l-oxido bg-oxido-2' : 'border-linea border-l-plan bg-blanco'
             }`}
@@ -76,7 +76,7 @@ export function PeriodoCard({
                 <select
                   value=""
                   onChange={(e) => {
-                    if (e.target.value) onMoverItem(codigo, Number(e.target.value))
+                    if (e.target.value) onMoverItem(posicion, Number(e.target.value))
                   }}
                   className="rounded border border-linea bg-blanco px-1 py-0.5 text-[11px]"
                   aria-label={`Mover ${x?.n ?? 'libre elección'}`}
@@ -91,7 +91,7 @@ export function PeriodoCard({
                   )}
                 </select>
               )}
-              <button type="button" onClick={() => onQuitarItem(codigo)} aria-label="Quitar" className="text-tinta-2">
+              <button type="button" onClick={() => onQuitarItem(posicion)} aria-label="Quitar" className="text-tinta-2">
                 ×
               </button>
             </span>

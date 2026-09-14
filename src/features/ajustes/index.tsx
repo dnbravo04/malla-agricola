@@ -1,0 +1,276 @@
+import { useState } from 'react'
+import { useDraftValue } from '../../components/useDraftValue'
+import { useToast } from '../../components/Toast'
+import { COMP } from '../../domain/data'
+import { catalogoCompleto, creditosDisponibles, creditosPendientesPorAprobar, fuentePrerrequisitos, porCodigo, prerrequisitos } from '../../domain/logic'
+import { importarRespaldoPrototipo } from '../../domain/importador'
+import type { Componente } from '../../domain/types'
+import { useAppState } from '../../storage/AppStateContext'
+
+export function Ajustes() {
+  const { historial, catalogo, plan, semestre, config } = useAppState()
+  const mostrarToast = useToast()
+  const todas = catalogoCompleto(catalogo.valor.custom)
+
+  const cupo = useDraftValue(String(config.valor.cupo), (v) => config.set((p) => ({ ...p, cupo: Number(v) || 0 })))
+  const adic = useDraftValue(String(config.valor.adic), (v) => config.set((p) => ({ ...p, adic: Number(v) || 0 })))
+  const disp = useDraftValue(String(config.valor.disp), (v) => config.set((p) => ({ ...p, disp: Number(v) || 0 })))
+  const metaPapa = useDraftValue(String(config.valor.metaPapa), (v) => config.set((p) => ({ ...p, metaPapa: Number(v) || 4.3 })))
+
+  const pendientes = creditosPendientesPorAprobar(todas, historial.valor)
+  const disponiblesCalculado = creditosDisponibles(config.valor.cupo + config.valor.adic, pendientes)
+
+  const [nombre, setNombre] = useState('')
+  const [codigo, setCodigo] = useState('')
+  const [creditosNuevo, setCreditosNuevo] = useState('3')
+  const [componente, setComponente] = useState<Componente>('LE')
+  const [semestreNuevo, setSemestreNuevo] = useState('3')
+
+  function agregarAsignatura() {
+    if (!nombre.trim()) {
+      mostrarToast('Ponle nombre')
+      return
+    }
+    const c = codigo.trim() || `X${Date.now()}`
+    if (porCodigo(todas, c)) {
+      mostrarToast('Ese código ya existe')
+      return
+    }
+    catalogo.set((prev) => ({
+      ...prev,
+      custom: [...prev.custom, { c, n: nombre.trim(), cr: Number(creditosNuevo) || 3, k: componente, s: Number(semestreNuevo) || 3, p: [], custom: true }],
+    }))
+    setNombre('')
+    setCodigo('')
+    mostrarToast('Agregada a la malla')
+  }
+
+  const [asignaturaPre, setAsignaturaPre] = useState('')
+  const codigoSeleccionado = asignaturaPre || todas.find((x) => x.s > 0)?.c || ''
+  const asignaturaSel = porCodigo(todas, codigoSeleccionado)
+  const [preTexto, setPreTexto] = useState(() => (asignaturaSel ? prerrequisitos(asignaturaSel, catalogo.valor.pre).join(', ') : ''))
+
+  function guardarPrerrequisitos() {
+    const lista = preTexto
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    catalogo.set((prev) => ({ ...prev, pre: { ...prev.pre, [codigoSeleccionado]: lista } }))
+    mostrarToast('Prerrequisitos guardados')
+  }
+
+  const [json, setJson] = useState('')
+
+  function exportar() {
+    const respaldo = { config: config.valor, historial: historial.valor, semestre: semestre.valor, plan: plan.valor, catalogo: catalogo.valor }
+    const texto = JSON.stringify(respaldo, null, 1)
+    setJson(texto)
+    navigator.clipboard?.writeText(texto).then(
+      () => mostrarToast('Copiado'),
+      () => mostrarToast('Cópialo del cuadro'),
+    )
+  }
+
+  function importarPrototipo() {
+    let datos: unknown
+    try {
+      datos = JSON.parse(json)
+    } catch {
+      mostrarToast('Ese JSON no es válido')
+      return
+    }
+    const r = importarRespaldoPrototipo(datos)
+    if (!r.ok) {
+      mostrarToast(r.error)
+      return
+    }
+    config.set(() => r.datos.config)
+    historial.set(() => r.datos.historial)
+    semestre.set(() => r.datos.semestre)
+    plan.set(() => r.datos.plan)
+    catalogo.set(() => r.datos.catalogo)
+    mostrarToast('Respaldo cargado')
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <h2 className="text-base font-semibold">Cupo de créditos</h2>
+        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Campo label="Cupo total" draft={cupo} />
+          <Campo label="Créditos adicionales" draft={adic} />
+          <Campo label="Disponibles según SIA (referencia)" draft={disp} />
+          <Campo label="Meta de PAPA" draft={metaPapa} step={0.1} />
+        </div>
+        <p className="mt-2 text-xs text-tinta-2">
+          Esta app calcula <b>{disponiblesCalculado}</b> créditos disponibles (cupo + adicionales − pendientes por
+          aprobar, contando reprobadas/canceladas). "Disponibles según SIA" es solo una referencia que copias tú — si se
+          alejan mucho, revisa tu historial de intentos, que esta app no reconstruye completo (ver DECISIONES.md).
+        </p>
+      </div>
+
+      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <h2 className="text-base font-semibold">Agregar asignatura (libre elección, optativa, profundización)</h2>
+        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div>
+            <label className="mb-0.5 block text-xs text-tinta-2">Nombre</label>
+            <input value={nombre} onChange={(e) => setNombre(e.target.value)} className="w-full rounded border border-linea px-2 py-1" />
+          </div>
+          <div>
+            <label className="mb-0.5 block text-xs text-tinta-2">Código</label>
+            <input value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="2015970" className="w-full rounded border border-linea px-2 py-1" />
+          </div>
+          <div>
+            <label className="mb-0.5 block text-xs text-tinta-2">Créditos</label>
+            <input value={creditosNuevo} onChange={(e) => setCreditosNuevo(e.target.value)} className="w-full rounded border border-linea px-2 py-1" />
+          </div>
+          <div>
+            <label className="mb-0.5 block text-xs text-tinta-2">Componente</label>
+            <select value={componente} onChange={(e) => setComponente(e.target.value as Componente)} className="w-full rounded border border-linea bg-blanco px-2 py-1">
+              <option value="LE">Libre elección</option>
+              <option value="FOpt">Fund. optativa</option>
+              <option value="DOpt">Disciplinar optativa</option>
+              <option value="NIV">Nivelación</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-0.5 block text-xs text-tinta-2">Semestre sugerido</label>
+            <input value={semestreNuevo} onChange={(e) => setSemestreNuevo(e.target.value)} className="w-full rounded border border-linea px-2 py-1" />
+          </div>
+          <div className="flex items-end">
+            <button type="button" onClick={agregarAsignatura} className="rounded-md border border-tinta bg-tinta px-3 py-1.5 text-sm text-papel">
+              Agregar
+            </button>
+          </div>
+        </div>
+        {catalogo.valor.custom.length > 0 && (
+          <table className="mt-3 w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-tinta-2">
+                <th className="pb-1 font-medium">Asignatura</th>
+                <th className="pb-1 font-medium">Código</th>
+                <th className="pb-1 font-medium">Comp.</th>
+                <th className="pb-1 text-right font-medium">Cr</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {catalogo.valor.custom.map((x) => (
+                <tr key={x.c} className="border-t border-papel-2">
+                  <td className="py-1">{x.n}</td>
+                  <td className="py-1">{x.c}</td>
+                  <td className="py-1">{COMP[x.k]}</td>
+                  <td className="py-1 text-right">{x.cr}</td>
+                  <td className="py-1 text-right">
+                    <button
+                      type="button"
+                      onClick={() => catalogo.set((prev) => ({ ...prev, custom: prev.custom.filter((y) => y.c !== x.c) }))}
+                      className="rounded-md border border-linea px-2 py-0.5 text-xs text-tinta-2"
+                    >
+                      eliminar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <h2 className="text-base font-semibold">Editar prerrequisitos</h2>
+        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr_auto]">
+          <div>
+            <label className="mb-0.5 block text-xs text-tinta-2">Asignatura</label>
+            <select
+              value={codigoSeleccionado}
+              onChange={(e) => {
+                setAsignaturaPre(e.target.value)
+                const x = porCodigo(todas, e.target.value)
+                setPreTexto(x ? prerrequisitos(x, catalogo.valor.pre).join(', ') : '')
+              }}
+              className="w-full rounded border border-linea bg-blanco px-2 py-1"
+            >
+              {todas
+                .filter((x) => x.s > 0)
+                .map((x) => (
+                  <option key={x.c} value={x.c}>
+                    {x.n} ({x.c})
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-0.5 block text-xs text-tinta-2">
+              Prerrequisitos (códigos separados por coma; vacío = ninguno){' '}
+              {codigoSeleccionado && (
+                <span className="text-sol">
+                  {fuentePrerrequisitos(codigoSeleccionado, catalogo.valor.pre) === 'inferido' ? '· inferido' : '· confirmado por ti'}
+                </span>
+              )}
+            </label>
+            <input value={preTexto} onChange={(e) => setPreTexto(e.target.value)} className="w-full rounded border border-linea px-2 py-1" />
+          </div>
+          <div className="flex items-end">
+            <button type="button" onClick={guardarPrerrequisitos} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+              Guardar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <h2 className="text-base font-semibold">Respaldo</h2>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" onClick={exportar} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+            Copiar respaldo (JSON)
+          </button>
+          <button type="button" onClick={importarPrototipo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+            Cargar el JSON de abajo
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirm('¿Borrar todo y volver a empezar?')) return
+              config.set(() => ({ metaPapa: 4.3, maxCr: 18, notaSup: 4.0, cupo: 205, adic: 0, disp: 0 }))
+              historial.set(() => ({}))
+              semestre.set(() => ({ evals: {}, asist: {}, horario: [] }))
+              plan.set(() => ({ plan: [], sim: { c: '', g: 2.5 } }))
+              catalogo.set(() => ({ custom: [], pre: {} }))
+            }}
+            className="rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido"
+          >
+            Borrar todo
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-tinta-2">
+          "Cargar" acepta tanto un respaldo de esta app como el JSON exportado del prototipo original — las fechas y
+          días que traiga quedan marcados como inferidos, nunca se asume que ya estaban confirmados.
+        </p>
+        <textarea
+          value={json}
+          onChange={(e) => setJson(e.target.value)}
+          placeholder="Pega aquí un respaldo para restaurarlo"
+          className="mt-2 h-24 w-full rounded border border-linea p-2 font-mono text-xs"
+        />
+      </div>
+    </section>
+  )
+}
+
+function Campo({ label, draft, step }: { label: string; draft: ReturnType<typeof useDraftValue<string>>; step?: number }) {
+  return (
+    <div>
+      <label className="mb-0.5 block text-xs text-tinta-2">{label}</label>
+      <input
+        type="number"
+        step={step}
+        value={draft.borrador}
+        onChange={(e) => draft.setBorrador(e.target.value)}
+        onBlur={draft.onBlur}
+        onKeyDown={draft.onKeyDown}
+        className="w-full rounded border border-linea px-2 py-1"
+      />
+    </div>
+  )
+}

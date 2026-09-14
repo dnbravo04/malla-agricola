@@ -9,9 +9,11 @@ import {
   creditosPendientesPorAprobar,
   papa,
 } from './domain/logic'
+import { Ajustes } from './features/ajustes'
 import { Horario } from './features/horario'
 import { Malla } from './features/malla'
 import { Notas } from './features/notas'
+import { Optativas } from './features/optativas'
 import { Planeador } from './features/planeador'
 import { Semestre } from './features/semestre'
 import { AppStateProvider, useAppState } from './storage/AppStateContext'
@@ -22,8 +24,8 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
   const resultadoPapa = papa(todas, historial.valor)
   const aprobados = creditosAprobadosDelPlan(todas, historial.valor)
   const enCurso = todas.filter((x) => historial.valor[x.c]?.e === 'curso').reduce((a, x) => a + x.cr, 0)
-  const pendientes = creditosPendientesPorAprobar(todas, historial.valor)
-  const disponibles = creditosDisponibles(config.valor.cupo + config.valor.adic, pendientes)
+  const pendientesParaCupo = creditosPendientesPorAprobar(todas, historial.valor)
+  const disponibles = creditosDisponibles(config.valor.cupo + config.valor.adic, pendientesParaCupo)
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 pb-16 pt-5">
@@ -44,9 +46,8 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
       {tab === 'plan' && <Planeador />}
       {tab === 'notas' && <Notas />}
       {tab === 'horario' && <Horario />}
-      {tab !== 'malla' && tab !== 'semestre' && tab !== 'plan' && tab !== 'notas' && tab !== 'horario' && (
-        <p className="text-sm text-tinta-2">Esta pantalla se construye en el siguiente paso de Hito 1.</p>
-      )}
+      {tab === 'opt' && <Optativas />}
+      {tab === 'ajustes' && <Ajustes />}
     </div>
   )
 }

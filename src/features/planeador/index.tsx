@@ -148,13 +148,13 @@ export function Planeador() {
               excedeTope={validacion[i]?.excedeTope ?? false}
               onRenombrar={(nombre) => actualizarPeriodo(i, { ...periodo, n: nombre || periodo.n })}
               onEliminarPeriodo={() => plan.set((p) => ({ ...p, plan: p.plan.filter((_, j) => j !== i) }))}
-              onQuitarItem={(codigo) => actualizarPeriodo(i, { ...periodo, c: periodo.c.filter((c) => c !== codigo) })}
-              onMoverItem={(codigo, aPeriodo) =>
+              onQuitarItem={(posicion) => actualizarPeriodo(i, { ...periodo, c: periodo.c.filter((_, k) => k !== posicion) })}
+              onMoverItem={(posicion, aPeriodo) =>
                 plan.set((p) => ({
                   ...p,
                   plan: p.plan.map((s, j) => {
-                    if (j === i) return { ...s, c: s.c.filter((c) => c !== codigo) }
-                    if (j === aPeriodo) return { ...s, c: [...s.c, codigo] }
+                    if (j === i) return { ...s, c: s.c.filter((_, k) => k !== posicion) }
+                    if (j === aPeriodo) return { ...s, c: [...s.c, periodo.c[posicion]] }
                     return s
                   }),
                 }))
