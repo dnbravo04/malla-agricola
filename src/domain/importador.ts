@@ -69,6 +69,26 @@ export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
     }
   })
 
+  // El prototipo guardaba un contador (`f`); esta app guarda faltas con fecha. Un contador viejo no
+  // se puede convertir en fechas, así que se importa sin faltas registradas (se pierde el conteo, no
+  // fechas que nunca existieron). Si el JSON ya trae `faltas` (respaldo de esta misma app), se respeta.
+  const asist: Record<string, Asistencia> = {}
+  const asistOriginal = comoObjeto(raiz.asist)
+  for (const codigo of Object.keys(asistOriginal)) {
+    const o = comoObjeto(asistOriginal[codigo])
+    asist[codigo] = {
+      tot: comoNumero(o.tot, 32),
+      lim: comoNumero(o.lim, 20),
+      faltas: Array.isArray(o.faltas)
+        ? o.faltas.map((f) => {
+            const fo = comoObjeto(f)
+            return { fecha: comoTexto(fo.fecha), nota: comoTexto(fo.nota) || undefined }
+          })
+        : [],
+      nota: comoTexto(o.nota) || undefined,
+    }
+  }
+
   const sim = comoObjeto(raiz.sim)
 
   return {
@@ -85,7 +105,7 @@ export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
       historial: raiz.est as Historial,
       semestre: {
         evals,
-        asist: comoObjeto(raiz.asist) as Record<string, Asistencia>,
+        asist,
         horario,
       },
       plan: {

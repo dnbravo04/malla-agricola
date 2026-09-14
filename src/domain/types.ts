@@ -63,13 +63,20 @@ export interface Evaluacion {
   fuenteF: Fuente
 }
 
+/** Una falta puntual, con fecha — para poder reclamarle al profesor si hay una discrepancia. */
+export interface Falta {
+  /** Fecha ISO 'YYYY-MM-DD'. */
+  fecha: string
+  nota?: string
+}
+
 export interface Asistencia {
   /** Sesiones totales del semestre. */
   tot: number
   /** Tope de faltas permitido, como porcentaje de `tot` (institucional: 20; puede ser más estricto por asignatura). */
   lim: number
-  /** Faltas usadas hasta ahora. */
-  f: number
+  /** Faltas registradas, cada una con su fecha. El conteo es `faltas.length`. */
+  faltas: Falta[]
   nota?: string
 }
 

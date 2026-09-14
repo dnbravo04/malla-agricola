@@ -49,6 +49,21 @@ describe('importarRespaldoPrototipo', () => {
     })
   })
 
+  it('un contador viejo de faltas (f) se importa como faltas: [] — no se inventan fechas', () => {
+    const r = importarRespaldoPrototipo(respaldoDeEjemplo)
+    if (!r.ok) throw new Error('debía ser válido')
+    expect(r.datos.semestre.asist['1000004']).toEqual({ tot: 32, lim: 20, faltas: [], nota: undefined })
+  })
+
+  it('un respaldo de esta misma app, con faltas con fecha, se conserva tal cual', () => {
+    const r = importarRespaldoPrototipo({
+      ...respaldoDeEjemplo,
+      asist: { '1000004': { tot: 32, lim: 20, faltas: [{ fecha: '2026-09-10', nota: 'llegó tarde' }] } },
+    })
+    if (!r.ok) throw new Error('debía ser válido')
+    expect(r.datos.semestre.asist['1000004'].faltas).toEqual([{ fecha: '2026-09-10', nota: 'llegó tarde' }])
+  })
+
   it('los bloques de horario importados quedan con fuenteD inferido, aunque ya tuvieran día', () => {
     const r = importarRespaldoPrototipo(respaldoDeEjemplo)
     if (!r.ok) throw new Error('debía ser válido')

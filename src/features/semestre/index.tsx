@@ -166,7 +166,7 @@ export function Semestre() {
               onCambiar={(parcial) =>
                 semestre.set((prev) => ({ ...prev, asist: { ...prev.asist, [x.c]: { ...prev.asist[x.c], ...parcial } } }))
               }
-              onCrear={() => semestre.set((prev) => ({ ...prev, asist: { ...prev.asist, [x.c]: { tot: 32, lim: 20, f: 0 } } }))}
+              onCrear={() => semestre.set((prev) => ({ ...prev, asist: { ...prev.asist, [x.c]: { tot: 32, lim: 20, faltas: [] } } }))}
             />
           </div>
         )

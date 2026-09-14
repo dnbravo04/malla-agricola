@@ -37,3 +37,7 @@ Registro de decisiones que no estaban explícitas en el pedido original, con el 
 **Migración invitado→cuenta: nunca automática.** Al loguearse, si hay datos locales no triviales (`hayDatosLocalesParaMigrar`), aparece un banner a ofrecer subirlos; si la nube ya tiene historial, se advierte antes de sobrescribir. Cerrar sesión no toca IndexedDB — hay un botón aparte en Ajustes ("Borrar datos locales de invitado") con confirmación.
 
 **Íconos de PWA generados una vez con `sharp`**, no como dependencia permanente. `scripts/icono.svg` + `scripts/generar-iconos.mjs` rasterizan a `public/pwa-192.png`, `pwa-512.png` y `apple-touch-icon.png`; `sharp` se desinstaló después de correr el script (no hace falta en runtime ni en el build). Si hace falta regenerar los íconos, `npm install -D sharp && node scripts/generar-iconos.mjs`.
+
+## Hito 3
+
+**`Asistencia.f` (contador) se reemplaza por `Asistencia.faltas` (arreglo con fecha), no se puede migrar.** La regla 1 del pedido original pide fecha por falta, no solo un número. Un contador viejo no tiene fechas que reconstruir, así que al importar un respaldo del prototipo (o leer datos de antes de este cambio) las faltas quedan en `[]` — se pierde el conteo, nunca se inventan fechas que no existían.
