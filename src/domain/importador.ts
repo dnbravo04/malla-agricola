@@ -1,0 +1,100 @@
+import type { OverridesPrerrequisitos } from './logic'
+import type { Asignatura, Asistencia, BloqueHorario, Evaluacion, Historial, SemestrePlan } from './types'
+
+export interface DatosImportados {
+  config: { metaPapa: number; maxCr: number; notaSup: number; cupo: number; adic: number; disp: number }
+  historial: Historial
+  semestre: { evals: Record<string, Evaluacion[]>; asist: Record<string, Asistencia>; horario: BloqueHorario[] }
+  plan: { plan: SemestrePlan[]; sim: { c: string; g: number } }
+  catalogo: { custom: Asignatura[]; pre: OverridesPrerrequisitos }
+}
+
+export type ResultadoImportacion = { ok: true; datos: DatosImportados } | { ok: false; error: string }
+
+function comoObjeto(v: unknown): Record<string, unknown> {
+  return typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {}
+}
+function comoTexto(v: unknown, porDefecto = ''): string {
+  return typeof v === 'string' ? v : porDefecto
+}
+function comoNumero(v: unknown, porDefecto: number): number {
+  return typeof v === 'number' && !Number.isNaN(v) ? v : porDefecto
+}
+function comoNumeroONulo(v: unknown): number | null {
+  return typeof v === 'number' && !Number.isNaN(v) ? v : null
+}
+function comoLista(v: unknown): unknown[] {
+  return Array.isArray(v) ? v : []
+}
+
+/**
+ * Traduce el JSON que exporta el prototipo (`malla_agricola_4.html`, botón
+ * "Copiar respaldo (JSON)") a los 5 documentos de esta app (ver el plan de
+ * Hito 1 en DECISIONES.md). Las fechas de evaluación y los días de horario
+ * importados quedan siempre `fuente: 'inferido'` — nunca se asume que un
+ * dato viejo fue confirmado, aunque en el prototipo ya se viera con un día
+ * asignado.
+ */
+export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
+  const raiz = comoObjeto(json)
+  if (typeof raiz.est !== 'object' || raiz.est === null) {
+    return { ok: false, error: 'Ese JSON no tiene un historial (est) reconocible. ¿Es un respaldo del tracker?' }
+  }
+
+  const evals: Record<string, Evaluacion[]> = {}
+  const evalsOriginal = comoObjeto(raiz.evals)
+  for (const codigo of Object.keys(evalsOriginal)) {
+    evals[codigo] = comoLista(evalsOriginal[codigo]).map((e) => {
+      const o = comoObjeto(e)
+      return {
+        n: comoTexto(o.n),
+        w: comoNumeroONulo(o.w),
+        g: comoNumeroONulo(o.g),
+        f: comoTexto(o.f),
+        fuenteF: 'inferido' as const,
+      }
+    })
+  }
+
+  const horario: BloqueHorario[] = comoLista(raiz.horario).map((b) => {
+    const o = comoObjeto(b)
+    return {
+      c: comoTexto(o.c),
+      d: comoTexto(o.d),
+      fuenteD: 'inferido' as const,
+      i: comoTexto(o.i),
+      f: comoTexto(o.f),
+      a: comoTexto(o.a) || undefined,
+    }
+  })
+
+  const sim = comoObjeto(raiz.sim)
+
+  return {
+    ok: true,
+    datos: {
+      config: {
+        metaPapa: comoNumero(raiz.metaPapa, 4.3),
+        maxCr: comoNumero(raiz.maxCr, 18),
+        notaSup: comoNumero(raiz.notaSup, 4.0),
+        cupo: comoNumero(raiz.cupo, 205),
+        adic: comoNumero(raiz.adic, 0),
+        disp: comoNumero(raiz.disp, 0),
+      },
+      historial: raiz.est as Historial,
+      semestre: {
+        evals,
+        asist: comoObjeto(raiz.asist) as Record<string, Asistencia>,
+        horario,
+      },
+      plan: {
+        plan: comoLista(raiz.plan) as SemestrePlan[],
+        sim: { c: comoTexto(sim.c), g: comoNumero(sim.g, 2.5) },
+      },
+      catalogo: {
+        custom: comoLista(raiz.custom) as Asignatura[],
+        pre: comoObjeto(raiz.pre) as OverridesPrerrequisitos,
+      },
+    },
+  }
+}
