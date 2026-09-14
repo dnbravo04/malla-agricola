@@ -3,6 +3,7 @@ import { useDraftValue } from '../../components/useDraftValue'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
 import { catalogoCompleto, creditosDisponibles, creditosPendientesPorAprobar, fuentePrerrequisitos, porCodigo, prerrequisitos } from '../../domain/logic'
+import { historialACsv, historialAMarkdown } from '../../domain/exportadores'
 import { importarRespaldoPrototipo } from '../../domain/importador'
 import type { Componente } from '../../domain/types'
 import { useAuth } from '../../lib/AuthContext'
@@ -71,6 +72,23 @@ export function Ajustes() {
     navigator.clipboard?.writeText(texto).then(
       () => mostrarToast('Copiado'),
       () => mostrarToast('Cópialo del cuadro'),
+    )
+  }
+
+  function descargarCsv() {
+    const csv = historialACsv(todas, historial.valor)
+    const enlace = document.createElement('a')
+    enlace.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    enlace.download = 'malla-agricola-historial.csv'
+    enlace.click()
+    URL.revokeObjectURL(enlace.href)
+  }
+
+  function copiarMarkdown() {
+    const md = historialAMarkdown(todas, historial.valor)
+    navigator.clipboard?.writeText(md).then(
+      () => mostrarToast('Copiado — pégalo en Notion'),
+      () => mostrarToast('No se pudo copiar'),
     )
   }
 
@@ -239,6 +257,18 @@ export function Ajustes() {
               Guardar
             </button>
           </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <h2 className="text-base font-semibold">Exportar historial</h2>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" onClick={descargarCsv} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+            Descargar CSV
+          </button>
+          <button type="button" onClick={copiarMarkdown} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+            Copiar Markdown (Notion)
+          </button>
         </div>
       </div>
 

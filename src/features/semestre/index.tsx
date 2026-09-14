@@ -4,6 +4,7 @@ import type { Evaluacion } from '../../domain/types'
 import { useAppState } from '../../storage/AppStateContext'
 import { BloqueAsistencia } from './BloqueAsistencia'
 import { FilaEvaluacion } from './FilaEvaluacion'
+import { LectorPrograma } from './LectorPrograma'
 
 const PLANTILLAS: { nombre: string; pesos: number[] }[] = [
   { nombre: '2 parciales + final', pesos: [30, 30, 40] },
@@ -147,15 +148,18 @@ export function Semestre() {
                 </tbody>
               </table>
             )}
-            {evals.length > 0 && (
-              <button
-                type="button"
-                onClick={() => actualizarEvals(x.c, [...evals, { n: '', w: null, g: null, f: '', fuenteF: 'inferido' }])}
-                className="mt-2 rounded-md border border-linea px-2.5 py-1 text-xs text-tinta-2"
-              >
-                + evaluación
-              </button>
-            )}
+            <div className="mt-2 flex flex-wrap items-start gap-1.5">
+              {evals.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => actualizarEvals(x.c, [...evals, { n: '', w: null, g: null, f: '', fuenteF: 'inferido' }])}
+                  className="rounded-md border border-linea px-2.5 py-1 text-xs text-tinta-2"
+                >
+                  + evaluación
+                </button>
+              )}
+              <LectorPrograma onConfirmar={(nuevas) => actualizarEvals(x.c, [...evals, ...nuevas])} />
+            </div>
 
             <BloqueAsistencia
               asistencia={semestre.valor.asist[x.c]}
