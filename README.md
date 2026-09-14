@@ -1,32 +1,28 @@
-# React + TypeScript + Vite
+# Malla agrícola — tracker de carrera
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+App personal (PWA) para trackear la carrera de Ingeniería Agrícola en la UNAL: historial académico, PAPA, prerrequisitos, planeación de semestres, notas y asistencia del semestre en curso.
 
-Currently, two official plugins are available:
+Stack: Vite + React 18 + TypeScript + Tailwind CSS + Firebase (Auth/Firestore/Hosting) + Vitest. Sin backend propio, sin librerías de manejo de estado — un solo usuario, datos pequeños.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Desarrollo
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # servidor de desarrollo
+npm test         # tests de src/domain (lógica pura, sin interfaz todavía)
+npm run lint      # ESLint
+npm run build     # type-check + build de producción
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Estado del proyecto
+
+- **Hito 0 (en curso)**: catálogo del plan de estudios y lógica de dominio (`src/domain`), con tests de las 12 reglas de negocio. Sin interfaz.
+- **Hito 1**: paridad funcional con el prototipo, persistencia local (IndexedDB).
+- **Hito 2**: Firebase (Auth, Firestore, offline, PWA, Hosting).
+- **Hito 3**: mejoras sobre el prototipo (faltas con fecha, notificaciones, historial de PAPA, exportar, lector de programas).
+
+Ver `CLAUDE.md` para las reglas de negocio y `DECISIONES.md` para decisiones técnicas tomadas sobre la marcha.
+
+## Configurar Firebase (a partir del Hito 2)
+
+_Pendiente — se documenta cuando se implemente el Hito 2._
