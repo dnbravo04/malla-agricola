@@ -1,4 +1,4 @@
-import { EXIGIDOS } from './data'
+import { BASE, EXIGIDOS } from './data'
 import type {
   Asignatura,
   Componente,
@@ -14,6 +14,11 @@ export type OverridesPrerrequisitos = Record<string, string[]>
 
 export function porCodigo(catalogo: Asignatura[], codigo: string): Asignatura | undefined {
   return catalogo.find((x) => x.c === codigo)
+}
+
+/** El catálogo base más las asignaturas que el usuario agregó en Ajustes. */
+export function catalogoCompleto(custom: Asignatura[]): Asignatura[] {
+  return BASE.concat(custom)
 }
 
 /** Prerrequisitos efectivos: el override del usuario si existe, si no el del catálogo (inferido). */
@@ -354,4 +359,276 @@ export function validarPlan(
     )
     return { creditos, excedeTope: creditos > maxCreditosPorPeriodo, invalidos }
   })
+}
+
+// ---------- ruta crítica (Malla, escenario "¿y si pierdo...?") ----------
+
+/** Todos los prerrequisitos de `codigo`, directos e indirectos. */
+export function ancestros(
+  codigo: string,
+  catalogo: Asignatura[],
+  overrides: OverridesPrerrequisitos,
+  visitados: Set<string> = new Set(),
+): Set<string> {
+  const x = porCodigo(catalogo, codigo)
+  if (!x) return visitados
+  for (const p of prerrequisitos(x, overrides)) {
+    if (!visitados.has(p)) {
+      visitados.add(p)
+      ancestros(p, catalogo, overrides, visitados)
+    }
+  }
+  return visitados
+}
+
+/** Todo lo que depende de `codigo`, directa o indirectamente (perderla las atrasa a todas). */
+export function descendientes(
+  codigo: string,
+  catalogo: Asignatura[],
+  overrides: OverridesPrerrequisitos,
+  visitados: Set<string> = new Set(),
+): Set<string> {
+  for (const y of catalogo) {
+    if (prerrequisitos(y, overrides).includes(codigo) && !visitados.has(y.c)) {
+      visitados.add(y.c)
+      descendientes(y.c, catalogo, overrides, visitados)
+    }
+  }
+  return visitados
+}
+
+/** Niveles de la cadena de dependientes más larga detrás de `codigo` (cuántos semestres se corre si se pierde). */
+export function profundidad(codigo: string, catalogo: Asignatura[], overrides: OverridesPrerrequisitos): number {
+  const memo: Record<string, number> = {}
+  const f = (c: string): number => {
+    if (memo[c] != null) return memo[c]
+    let m = 0
+    for (const y of catalogo) {
+      if (prerrequisitos(y, overrides).includes(c)) m = Math.max(m, 1 + f(y.c))
+    }
+    memo[c] = m
+    return m
+  }
+  return f(codigo)
+}
+
+// ---------- fechas ----------
+
+/** Días de hoy a `fechaISO` ('YYYY-MM-DD'); negativo si ya pasó. `hoy` se recibe como parámetro para que la función sea pura. */
+export function diasHasta(fechaISO: string, hoy: Date): number | null {
+  if (!fechaISO) return null
+  const objetivo = new Date(fechaISO + 'T12:00:00')
+  const referencia = new Date(hoy)
+  referencia.setHours(12, 0, 0, 0)
+  return Math.round((objetivo.getTime() - referencia.getTime()) / 86400000)
+}
+
+// ---------- planeador: autollenar y nombres de periodo ----------
+
+/** '2026-1S' -> '2026-2S', '2026-2S' -> '2027-1S'. */
+export function avanzarPeriodo(periodo: string): string {
+  const m = periodo.match(/(\d{4})-(\d)/)
+  if (!m) return periodo + '+'
+  return m[2] === '1' ? `${m[1]}-2S` : `${Number(m[1]) + 1}-1S`
+}
+
+/** Próximo periodo según el último periodo registrado en el historial (para el primer semestre nuevo del plan). */
+export function siguientePeriodoDesdeHistorial(historial: Historial): string {
+  const periodos = Object.values(historial)
+    .map((r) => r.per)
+    .filter(Boolean)
+    .sort()
+  return avanzarPeriodo(periodos[periodos.length - 1] ?? '2026-2S')
+}
+
+/** Nombre para el siguiente semestre que se agregue al plan (botón "+ semestre"). */
+export function siguienteNombrePeriodo(plan: SemestrePlan[], historial: Historial): string {
+  return plan.length === 0
+    ? siguientePeriodoDesdeHistorial(historial)
+    : avanzarPeriodo(plan[plan.length - 1].n)
+}
+
+/**
+ * Arma un plan tentativo respetando prerrequisitos y el tope de créditos por
+ * periodo: en cada periodo mete las candidatas disponibles (las que menos
+ * atrasan primero) y completa con libre elección hasta cubrir los 36
+ * créditos exigidos. Para de agregar periodos cuando ya no hay nada más que
+ * planear o se alcanzaron los 180 créditos del plan.
+ */
+export function autoPlan(
+  catalogo: Asignatura[],
+  historial: Historial,
+  overrides: OverridesPrerrequisitos,
+  maxCreditosPorPeriodo: number,
+): SemestrePlan[] {
+  const plan: SemestrePlan[] = []
+  let guardia = 0
+  while (guardia++ < 14) {
+    const i = plan.length
+    const nombre = siguienteNombrePeriodo(plan, historial)
+    const yaAsignado = new Set(plan.flatMap((s) => s.c))
+    const candidatasPeriodo = catalogo
+      .filter(
+        (x) =>
+          x.s > 0 &&
+          !historial[x.c] &&
+          !yaAsignado.has(x.c) &&
+          cumplePrerrequisitosEnPeriodo(x.c, catalogo, historial, plan, i, overrides),
+      )
+      .sort(
+        (a, b) =>
+          a.s - b.s ||
+          descendientes(b.c, catalogo, overrides).size - descendientes(a.c, catalogo, overrides).size,
+      )
+
+    const creditosLE = creditosPorTipologia(catalogo, historial, plan).LE
+    let leFaltan = EXIGIDOS.LE - (creditosLE.aprobados + creditosLE.enCurso + creditosLE.planeados)
+
+    if (!candidatasPeriodo.length) {
+      if (leFaltan <= 0) break
+      const sem: SemestrePlan = { n: nombre, c: [] }
+      let usados = 0
+      while (usados + 3 <= maxCreditosPorPeriodo && leFaltan > 0) {
+        sem.c.push('LE')
+        usados += 3
+        leFaltan -= 3
+      }
+      plan.push(sem)
+      continue
+    }
+
+    const sem: SemestrePlan = { n: nombre, c: [] }
+    let usados = 0
+    for (const x of candidatasPeriodo) {
+      if (usados + x.cr <= maxCreditosPorPeriodo) {
+        sem.c.push(x.c)
+        usados += x.cr
+      }
+    }
+    while (usados + 3 <= maxCreditosPorPeriodo && leFaltan > 0) {
+      sem.c.push('LE')
+      usados += 3
+      leFaltan -= 3
+    }
+    plan.push(sem)
+    if (180 - creditosAcumuladosHastaPeriodo(catalogo, historial, plan, i + 1) <= 0) break
+  }
+  return plan
+}
+
+// ---------- PAPA final y gráfica ----------
+
+/**
+ * PAPA proyectado al final de un plan: lo real (aprobadas/reprobadas), lo en
+ * curso (promedio de lo evaluado, o `notaSup` si no hay nada evaluado), y lo
+ * planeado a `notaSup`. `overrideNotas` + `repetir` sirven para el escenario
+ * "¿y si pierdo...?": simular una nota puntual y que esa asignatura se repita
+ * (consume créditos dos veces) sin mutar nada.
+ */
+export function papaFinal(
+  catalogo: Asignatura[],
+  historial: Historial,
+  plan: SemestrePlan[],
+  notaSup: number,
+  evaluacionesPorCodigo: Record<string, Evaluacion[]> = {},
+  overrideNotas?: Record<string, number>,
+  repetir: string[] = [],
+): number | null {
+  let suma = 0
+  let creditos = 0
+  for (const x of catalogo) {
+    const d = historial[x.c]
+    if (!d) continue
+    let g: number | null = null
+    if (overrideNotas?.[x.c] != null) g = overrideNotas[x.c]
+    else if ((d.e === 'aprobada' || d.e === 'reprobada') && d.g != null) g = d.g
+    else if (d.e === 'curso') {
+      const resumen = resumenEvaluaciones(evaluacionesPorCodigo[x.c] ?? [])
+      g = resumen.promedioEvaluado ?? notaSup
+    }
+    if (g == null) continue
+    suma += g * x.cr
+    creditos += x.cr
+  }
+  for (const sem of plan) {
+    for (const codigo of sem.c) {
+      const cr = codigo === 'LE' ? 3 : (porCodigo(catalogo, codigo)?.cr ?? 0)
+      const g = overrideNotas?.[codigo] ?? notaSup
+      suma += g * cr
+      creditos += cr
+    }
+  }
+  for (const codigo of repetir) {
+    const cr = codigo === 'LE' ? 3 : (porCodigo(catalogo, codigo)?.cr ?? 0)
+    suma += notaSup * cr
+    creditos += cr
+  }
+  return creditos ? suma / creditos : null
+}
+
+export interface PuntoPapa {
+  /** Nombre del periodo. */
+  n: string
+  v: number
+  /** true = PAPA real de un periodo ya cerrado; false = proyección (en curso o plan). */
+  real: boolean
+}
+
+/** Serie de puntos (PAPA acumulado por periodo, reales y proyectados) para la gráfica de Notas y PAPA. */
+export function puntosGraficaPapa(
+  catalogo: Asignatura[],
+  historial: Historial,
+  plan: SemestrePlan[],
+  notaSup: number,
+  evaluacionesPorCodigo: Record<string, Evaluacion[]> = {},
+): PuntoPapa[] {
+  const periodos = [
+    ...new Set(
+      Object.values(historial)
+        .filter((d) => d.per && d.g != null && (d.e === 'aprobada' || d.e === 'reprobada'))
+        .map((d) => d.per),
+    ),
+  ].sort()
+
+  const puntos: PuntoPapa[] = []
+  let suma = 0
+  let creditos = 0
+  for (const periodo of periodos) {
+    for (const x of catalogo) {
+      const d = historial[x.c]
+      if (d && d.per === periodo && d.g != null && (d.e === 'aprobada' || d.e === 'reprobada')) {
+        suma += d.g * x.cr
+        creditos += x.cr
+      }
+    }
+    puntos.push({ n: periodo, v: creditos ? suma / creditos : 0, real: true })
+  }
+
+  const enCurso = catalogo.filter((x) => historial[x.c]?.e === 'curso')
+  if (enCurso.length) {
+    const proyectadas = notasProyectadas(catalogo, historial, evaluacionesPorCodigo)
+    let s2 = suma
+    let w2 = creditos
+    for (const x of enCurso) {
+      const g = proyectadas[x.c] ?? notaSup
+      s2 += g * x.cr
+      w2 += x.cr
+    }
+    const periodo = enCurso.map((x) => historial[x.c]?.per).find(Boolean) ?? 'en curso'
+    puntos.push({ n: periodo, v: w2 ? s2 / w2 : 0, real: false })
+    suma = s2
+    creditos = w2
+  }
+
+  for (const sem of plan) {
+    if (!sem.c.length) continue
+    for (const codigo of sem.c) {
+      const cr = codigo === 'LE' ? 3 : (porCodigo(catalogo, codigo)?.cr ?? 0)
+      suma += notaSup * cr
+      creditos += cr
+    }
+    puntos.push({ n: sem.n, v: creditos ? suma / creditos : 0, real: false })
+  }
+
+  return puntos
 }

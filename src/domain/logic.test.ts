@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { BASE } from './data'
+import { BASE, EXIGIDOS } from './data'
 import {
+  ancestros,
   aprobadoHastaPeriodo,
+  autoPlan,
+  avanzarPeriodo,
   claseNecesidad,
   creditosAprobadosDelPlan,
   creditosAcumuladosHastaPeriodo,
@@ -10,15 +13,21 @@ import {
   creditosPorTipologia,
   creditosTotalesEstudiante,
   cumplePrerrequisitosEnPeriodo,
+  descendientes,
+  diasHasta,
   estadoAsignatura,
   estaAprobada,
   faltasMaximas,
   fuentePrerrequisitos,
   papa,
+  papaFinal,
   perdidoPorFaltas,
   pesosValidos,
   prerrequisitos,
+  profundidad,
   proyeccion,
+  puntosGraficaPapa,
+  siguienteNombrePeriodo,
   validarPlan,
 } from './logic'
 import type { Asignatura, Evaluacion, Historial, SemestrePlan } from './types'
@@ -290,6 +299,144 @@ describe('regla 12 — planeación asume aprobado lo de antes en el orden del pl
     const historial: Historial = { A: reg('aprobada', 4.0) }
     const plan: SemestrePlan[] = [{ n: 'P0', c: ['B'] }, { n: 'P1', c: [] }]
     expect(creditosAcumuladosHastaPeriodo(catalogo, historial, plan, 1)).toBe(8)
+  })
+})
+
+describe('ruta crítica (ancestros/descendientes/profundidad)', () => {
+  // A <- B <- C (B necesita A, C necesita B)
+  const catalogo: Asignatura[] = [
+    { c: 'A', n: 'A', cr: 3, k: 'FO', s: 1, p: [] },
+    { c: 'B', n: 'B', cr: 3, k: 'FO', s: 2, p: ['A'] },
+    { c: 'C', n: 'C', cr: 3, k: 'FO', s: 3, p: ['B'] },
+  ]
+
+  it('ancestros trae los prerrequisitos directos e indirectos', () => {
+    expect(ancestros('C', catalogo, {})).toEqual(new Set(['B', 'A']))
+  })
+
+  it('descendientes trae todo lo que depende de una asignatura', () => {
+    expect(descendientes('A', catalogo, {})).toEqual(new Set(['B', 'C']))
+  })
+
+  it('profundidad cuenta los niveles de la cadena más larga detrás', () => {
+    expect(profundidad('A', catalogo, {})).toBe(2)
+    expect(profundidad('B', catalogo, {})).toBe(1)
+    expect(profundidad('C', catalogo, {})).toBe(0)
+  })
+})
+
+describe('diasHasta', () => {
+  const hoy = new Date('2026-09-12T00:00:00')
+
+  it('cuenta los días hacia adelante', () => {
+    expect(diasHasta('2026-09-20', hoy)).toBe(8)
+  })
+
+  it('da negativo si ya pasó', () => {
+    expect(diasHasta('2026-09-10', hoy)).toBe(-2)
+  })
+
+  it('sin fecha, no hay dato', () => {
+    expect(diasHasta('', hoy)).toBeNull()
+  })
+})
+
+describe('nombres de periodo', () => {
+  it('avanzarPeriodo pasa de 1S a 2S y de 2S al año siguiente', () => {
+    expect(avanzarPeriodo('2026-1S')).toBe('2026-2S')
+    expect(avanzarPeriodo('2026-2S')).toBe('2027-1S')
+  })
+
+  it('siguienteNombrePeriodo usa el historial si el plan está vacío', () => {
+    const historial: Historial = { A: reg('aprobada', 4.0, { per: '2026-2S' }) }
+    expect(siguienteNombrePeriodo([], historial)).toBe('2027-1S')
+  })
+
+  it('siguienteNombrePeriodo usa el último periodo del plan si ya tiene algo', () => {
+    const plan: SemestrePlan[] = [{ n: '2027-1S', c: [] }]
+    expect(siguienteNombrePeriodo(plan, {})).toBe('2027-2S')
+  })
+})
+
+describe('planeador: autoPlan arma un plan válido respetando prerrequisitos y tope', () => {
+  it('cada periodo generado cumple prerrequisitos y no se pasa del tope', () => {
+    const plan = autoPlan(BASE, {}, {}, 18)
+    expect(plan.length).toBeGreaterThan(0)
+    const validacion = validarPlan(plan, BASE, {}, {}, 18)
+    for (const periodo of validacion) {
+      expect(periodo.invalidos).toEqual([])
+      expect(periodo.excedeTope).toBe(false)
+    }
+  })
+
+  it('alcanza los 180 créditos del plan (sin contar nivelación)', () => {
+    const plan = autoPlan(BASE, {}, {}, 18)
+    const totalPlaneado = plan.reduce(
+      (a, sem) => a + sem.c.reduce((b, c) => b + (c === 'LE' ? 3 : (BASE.find((x) => x.c === c)?.cr ?? 0)), 0),
+      0,
+    )
+    expect(totalPlaneado).toBeGreaterThanOrEqual(180)
+  })
+
+  it('respeta lo ya aprobado: no vuelve a poner una asignatura aprobada', () => {
+    const historial: Historial = { '2016635': reg('aprobada', 4.0) }
+    const plan = autoPlan(BASE, historial, {}, 18)
+    expect(plan.some((sem) => sem.c.includes('2016635'))).toBe(false)
+  })
+
+  it('EXIGIDOS.LE sigue siendo 36 (el autollenar asume ese número)', () => {
+    expect(EXIGIDOS.LE).toBe(36)
+  })
+})
+
+describe('papaFinal: PAPA proyectado al final del plan, y el escenario "¿y si pierdo...?"', () => {
+  const catalogo: Asignatura[] = [
+    { c: 'A', n: 'A', cr: 4, k: 'FO', s: 1, p: [] },
+    { c: 'B', n: 'B', cr: 4, k: 'FO', s: 2, p: [] },
+    { c: 'C', n: 'C', cr: 3, k: 'FO', s: 3, p: [] },
+  ]
+  const historial: Historial = { A: reg('aprobada', 5.0), B: reg('curso', null) }
+  const plan: SemestrePlan[] = [{ n: 'P', c: ['C'] }]
+  const evaluaciones = { B: [ev(100, 3.0)] }
+
+  it('combina lo real, lo en curso (promedio evaluado) y lo planeado (a notaSup)', () => {
+    const resultado = papaFinal(catalogo, historial, plan, 4.5, evaluaciones)
+    // (4×5.0 + 4×3.0 + 3×4.5) / (4+4+3)
+    expect(resultado).toBeCloseTo((4 * 5.0 + 4 * 3.0 + 3 * 4.5) / 11, 6)
+  })
+
+  it('el escenario "perder A" la repite (consume créditos dos veces) sin mutar el historial', () => {
+    const resultado = papaFinal(catalogo, historial, plan, 4.5, evaluaciones, { A: 2.0 }, ['A'])
+    // A cuenta con la nota simulada (2.0) Y se repite a notaSup (4.5), más B y C igual que arriba
+    const esperado = (4 * 2.0 + 4 * 3.0 + 3 * 4.5 + 4 * 4.5) / (4 + 4 + 3 + 4)
+    expect(resultado).toBeCloseTo(esperado, 6)
+    expect(historial.A).toEqual(reg('aprobada', 5.0))
+  })
+})
+
+describe('puntosGraficaPapa', () => {
+  const catalogo: Asignatura[] = [
+    { c: 'A', n: 'A', cr: 4, k: 'FO', s: 1, p: [] },
+    { c: 'B', n: 'B', cr: 4, k: 'FO', s: 2, p: [] },
+    { c: 'C', n: 'C', cr: 3, k: 'FO', s: 3, p: [] },
+    { c: 'D', n: 'D', cr: 3, k: 'FO', s: 4, p: [] },
+  ]
+  const historial: Historial = {
+    A: reg('aprobada', 4.0, { per: '2026-1S' }),
+    B: reg('aprobada', 3.0, { per: '2026-1S' }),
+    C: reg('curso', null, { per: '2026-2S' }),
+  }
+  const plan: SemestrePlan[] = [{ n: '2027-1S', c: ['D'] }]
+  const evaluaciones = { C: [ev(100, 2.0)] }
+
+  it('un punto real por periodo cerrado, uno proyectado por lo en curso, uno por cada periodo del plan', () => {
+    const puntos = puntosGraficaPapa(catalogo, historial, plan, 4.0, evaluaciones)
+    expect(puntos).toHaveLength(3)
+    expect(puntos[0]).toEqual({ n: '2026-1S', v: (4 * 4.0 + 4 * 3.0) / 8, real: true })
+    expect(puntos[1].real).toBe(false)
+    expect(puntos[1].n).toBe('2026-2S')
+    expect(puntos[1].v).toBeCloseTo((28 + 3 * 2.0) / 11, 6)
+    expect(puntos[2]).toEqual({ n: '2027-1S', v: (34 + 3 * 4.0) / 14, real: false })
   })
 })
 
