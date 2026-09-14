@@ -5,7 +5,9 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist'] },
+  // functions/ es el scaffold de Cloud Functions que crea `firebase init` — un proyecto Node aparte,
+  // con su propio lint (functions/.eslintrc.js); no se usa nada de eso en Hito 2 (sin backend propio).
+  { ignores: ['dist', 'functions', '.firebase'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
