@@ -26,6 +26,7 @@ export function AsignaturaCard({
   etiqueta,
   atenuada,
   resaltado,
+  enPlan,
   onClick,
 }: {
   asignatura: Asignatura
@@ -33,6 +34,8 @@ export function AsignaturaCard({
   etiqueta: string
   atenuada?: boolean
   resaltado?: Resaltado
+  /** Está metida en el planeador y todavía no se registró un estado real. */
+  enPlan?: boolean
   onClick: () => void
 }) {
   const anillo =
@@ -42,9 +45,11 @@ export function AsignaturaCard({
         ? 'ring-2 ring-riego'
         : resaltado === 'adelante'
           ? 'ring-2 ring-oxido'
-          : estado === 'disponible'
-            ? 'ring-1 ring-riego'
-            : ''
+          : enPlan
+            ? 'ring-2 ring-plan'
+            : estado === 'disponible'
+              ? 'ring-1 ring-riego'
+              : ''
 
   return (
     <button

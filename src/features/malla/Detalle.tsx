@@ -1,0 +1,222 @@
+import { useState } from 'react'
+import { useToast } from '../../components/Toast'
+import { COMP } from '../../domain/data'
+import {
+  catalogoCompleto,
+  creditosAprobadosDelPlan,
+  descendientes,
+  estadoAsignatura,
+  fuentePrerrequisitos,
+  porCodigo,
+  prerrequisitos,
+  profundidad,
+} from '../../domain/logic'
+import type { EstadoAsignatura, Registro } from '../../domain/types'
+
+type EstadoEditable = Registro['e']
+import { useAppState } from '../../storage/AppStateContext'
+
+const ROMANOS = ['nivelación', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+
+const TEXTO_ESTADO: Record<EstadoAsignatura, string> = {
+  aprobada: 'Aprobada.',
+  reprobada: 'Reprobada.',
+  curso: 'La estás cursando.',
+  cancelada: 'Cancelada.',
+  disponible: 'Cumples los prerrequisitos: la puedes inscribir.',
+  bloqueada: 'Bloqueada: te falta aprobar lo de abajo.',
+}
+
+export function Detalle({ codigo }: { codigo: string }) {
+  const { historial, plan, catalogo } = useAppState()
+  const mostrarToast = useToast()
+  const todas = catalogoCompleto(catalogo.valor.custom)
+  const overrides = catalogo.valor.pre
+  const x = porCodigo(todas, codigo)
+  const registro = historial.valor[codigo]
+  const estado = x ? estadoAsignatura(x, historial.valor, todas, overrides) : 'bloqueada'
+
+  const [estadoSel, setEstadoSel] = useState<'' | EstadoEditable>(registro?.e ?? '')
+  const [validacion, setValidacion] = useState(!!registro?.val)
+  const [periodo, setPeriodo] = useState(registro?.per ?? '')
+  const [notaTexto, setNotaTexto] = useState(registro?.g != null ? String(registro.g) : '')
+
+  if (!x) return null
+
+  const reqs = prerrequisitos(x, overrides)
+  const fuenteReqs = fuentePrerrequisitos(codigo, overrides)
+  const desc = descendientes(codigo, todas, overrides)
+  const prof = profundidad(codigo, todas, overrides)
+  const indicePlan = plan.valor.plan.findIndex((s) => s.c.includes(codigo))
+
+  function guardar() {
+    if (!estadoSel) {
+      historial.set((prev) => {
+        const copia = { ...prev }
+        delete copia[codigo]
+        return copia
+      })
+      mostrarToast('Guardado')
+      return
+    }
+    const gg = notaTexto === '' ? null : Math.max(0, Math.min(5, Number(notaTexto)))
+    let ee: EstadoEditable = estadoSel
+    if (gg != null && !validacion && estadoSel !== 'curso') {
+      ee = gg >= 3 ? 'aprobada' : 'reprobada'
+    }
+    const nuevo: Registro = { e: ee, g: validacion ? null : gg, per: periodo, val: validacion }
+    historial.set((prev) => ({ ...prev, [codigo]: nuevo }))
+    plan.set((prev) => ({ ...prev, plan: prev.plan.map((s) => ({ ...s, c: s.c.filter((c) => c !== codigo) })) }))
+    mostrarToast('Guardado')
+  }
+
+  function alternarPlan() {
+    plan.set((prev) => {
+      if (indicePlan >= 0) {
+        const copia = [...prev.plan]
+        copia[indicePlan] = { ...copia[indicePlan], c: copia[indicePlan].c.filter((c) => c !== codigo) }
+        return { ...prev, plan: copia }
+      }
+      if (prev.plan.length === 0) {
+        return { ...prev, plan: [{ n: 'próximo semestre', c: [codigo] }] }
+      }
+      const copia = [...prev.plan]
+      copia[0] = { ...copia[0], c: [...copia[0].c, codigo] }
+      return { ...prev, plan: copia }
+    })
+  }
+
+  function eliminarCustom() {
+    catalogo.set((prev) => ({ ...prev, custom: prev.custom.filter((y) => y.c !== codigo) }))
+    historial.set((prev) => {
+      const copia = { ...prev }
+      delete copia[codigo]
+      return copia
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-4 lg:flex-row lg:gap-5">
+      <div className="flex-1">
+        <h2 className="text-base font-semibold">
+          {x.n} <span className="rounded bg-papel-2 px-1.5 py-0.5 text-xs text-tinta-2">{x.c}</span>
+        </h2>
+        <p className="mt-1 text-xs text-tinta-2">
+          {x.cr} créditos · {COMP[x.k]} · semestre sugerido {ROMANOS[x.s]}
+        </p>
+        <p className="mt-2 text-sm">
+          <b>{TEXTO_ESTADO[estado]}</b> {x.nota && <span className="text-tinta-2">{x.nota}</span>}
+        </p>
+
+        {reqs.length > 0 ? (
+          <div className="mt-2">
+            <p className="text-xs text-tinta-2">
+              Prerrequisitos{' '}
+              {fuenteReqs === 'inferido' && (
+                <span className="rounded bg-sol-2 px-1 py-0.5 text-[11px] text-sol" title="Reconstruido de la malla estándar, no del SIA">
+                  inferido
+                </span>
+              )}
+            </p>
+            <ul className="mt-1 flex flex-col gap-0.5 text-sm">
+              {reqs.map((p) => {
+                const y = porCodigo(todas, p)
+                const e = historial.valor[p]?.e
+                const enPlan = plan.valor.plan.some((s) => s.c.includes(p))
+                const color = e === 'aprobada' ? 'text-brote' : e === 'curso' ? 'text-sol' : e === 'reprobada' ? 'text-oxido' : enPlan ? 'text-plan' : 'text-piedra'
+                const etiqueta = e === 'aprobada' ? 'aprobada' : e === 'curso' ? 'en curso' : e === 'reprobada' ? 'reprobada' : enPlan ? 'planeada' : 'pendiente'
+                return (
+                  <li key={p} className={color}>
+                    ● {y ? y.n : p} <span className="rounded bg-papel-2 px-1 py-0.5 text-[11px] text-tinta-2">{etiqueta}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-tinta-2">Sin prerrequisitos de asignatura.</p>
+        )}
+
+        {x.minCr != null && (
+          <p className="mt-2 text-xs text-tinta-2">
+            Requiere ~{x.minCr} créditos aprobados (llevas {creditosAprobadosDelPlan(todas, historial.valor)}).
+          </p>
+        )}
+
+        {desc.size > 0 ? (
+          <details className="mt-3" open={desc.size <= 8}>
+            <summary className="cursor-pointer text-xs text-tinta-2">
+              <b>Ruta crítica:</b> de esta dependen {desc.size} materias; la cadena más larga detrás tiene {prof} niveles
+            </summary>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {[...desc].map((c) => (
+                <span key={c} className="rounded bg-oxido-2 px-1.5 py-0.5 text-[11px] text-oxido">
+                  {porCodigo(todas, c)?.n ?? c}
+                </span>
+              ))}
+            </div>
+          </details>
+        ) : (
+          <p className="mt-2 text-xs text-tinta-2">No es prerrequisito de nada.</p>
+        )}
+      </div>
+
+      <div className="grid flex-none grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-2 text-sm lg:w-[320px]">
+        <label htmlFor="d-estado">Estado</label>
+        <select
+          id="d-estado"
+          value={estadoSel}
+          onChange={(e) => setEstadoSel(e.target.value as '' | EstadoEditable)}
+          className="rounded border border-linea bg-white px-1.5 py-1"
+        >
+          <option value="">Sin cursar</option>
+          <option value="curso">En curso</option>
+          <option value="aprobada">Aprobada</option>
+          <option value="reprobada">Reprobada</option>
+          <option value="cancelada">Cancelada</option>
+        </select>
+
+        <label htmlFor="d-nota">Nota final</label>
+        <input
+          id="d-nota"
+          type="number"
+          step={0.1}
+          min={0}
+          max={5}
+          placeholder="0.0 – 5.0"
+          value={notaTexto}
+          onChange={(e) => setNotaTexto(e.target.value)}
+          className="rounded border border-linea px-1.5 py-1"
+        />
+
+        <label htmlFor="d-periodo">Periodo</label>
+        <input
+          id="d-periodo"
+          placeholder="2026-2S"
+          value={periodo}
+          onChange={(e) => setPeriodo(e.target.value)}
+          className="rounded border border-linea px-1.5 py-1"
+        />
+
+        <label htmlFor="d-val">Validación (sin nota)</label>
+        <input id="d-val" type="checkbox" checked={validacion} onChange={(e) => setValidacion(e.target.checked)} className="w-auto justify-self-start" />
+
+        <div className="col-span-2 flex flex-wrap gap-1.5">
+          <button type="button" onClick={guardar} className="rounded-md border border-tinta bg-tinta px-3 py-1.5 text-papel">
+            Guardar
+          </button>
+          {!registro && x.s > 0 && (
+            <button type="button" onClick={alternarPlan} className="rounded-md border border-tinta px-3 py-1.5">
+              {indicePlan >= 0 ? 'Quitar del plan' : 'Meter al plan'}
+            </button>
+          )}
+          {x.custom && (
+            <button type="button" onClick={eliminarCustom} className="rounded-md border border-oxido px-3 py-1.5 text-oxido">
+              Eliminar
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
