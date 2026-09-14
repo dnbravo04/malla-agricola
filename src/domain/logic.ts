@@ -449,6 +449,28 @@ export function siguienteNombrePeriodo(plan: SemestrePlan[], historial: Historia
 }
 
 /**
+ * Asignaturas que se podrían cursar en el periodo `indice` de `plan`: cumplen
+ * prerrequisitos ahí (regla 12) y no están ya registradas ni planeadas en
+ * ningún otro periodo.
+ */
+export function candidatasParaPeriodo(
+  catalogo: Asignatura[],
+  historial: Historial,
+  plan: SemestrePlan[],
+  indice: number,
+  overrides: OverridesPrerrequisitos,
+): Asignatura[] {
+  const yaPlaneado = new Set(plan.flatMap((s) => s.c))
+  return catalogo.filter(
+    (x) =>
+      x.s > 0 &&
+      !historial[x.c] &&
+      !yaPlaneado.has(x.c) &&
+      cumplePrerrequisitosEnPeriodo(x.c, catalogo, historial, plan, indice, overrides),
+  )
+}
+
+/**
  * Arma un plan tentativo respetando prerrequisitos y el tope de créditos por
  * periodo: en cada periodo mete las candidatas disponibles (las que menos
  * atrasan primero) y completa con libre elección hasta cubrir los 36
@@ -466,20 +488,9 @@ export function autoPlan(
   while (guardia++ < 14) {
     const i = plan.length
     const nombre = siguienteNombrePeriodo(plan, historial)
-    const yaAsignado = new Set(plan.flatMap((s) => s.c))
-    const candidatasPeriodo = catalogo
-      .filter(
-        (x) =>
-          x.s > 0 &&
-          !historial[x.c] &&
-          !yaAsignado.has(x.c) &&
-          cumplePrerrequisitosEnPeriodo(x.c, catalogo, historial, plan, i, overrides),
-      )
-      .sort(
-        (a, b) =>
-          a.s - b.s ||
-          descendientes(b.c, catalogo, overrides).size - descendientes(a.c, catalogo, overrides).size,
-      )
+    const candidatasPeriodo = candidatasParaPeriodo(catalogo, historial, plan, i, overrides).sort(
+      (a, b) => a.s - b.s || descendientes(b.c, catalogo, overrides).size - descendientes(a.c, catalogo, overrides).size,
+    )
 
     const creditosLE = creditosPorTipologia(catalogo, historial, plan).LE
     let leFaltan = EXIGIDOS.LE - (creditosLE.aprobados + creditosLE.enCurso + creditosLE.planeados)

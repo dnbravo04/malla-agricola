@@ -10,6 +10,7 @@ import {
   papa,
 } from './domain/logic'
 import { Malla } from './features/malla'
+import { Planeador } from './features/planeador'
 import { Semestre } from './features/semestre'
 import { AppStateProvider, useAppState } from './storage/AppStateContext'
 
@@ -38,7 +39,8 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
 
       {tab === 'malla' && <Malla />}
       {tab === 'semestre' && <Semestre />}
-      {tab !== 'malla' && tab !== 'semestre' && (
+      {tab === 'plan' && <Planeador />}
+      {tab !== 'malla' && tab !== 'semestre' && tab !== 'plan' && (
         <p className="text-sm text-tinta-2">Esta pantalla se construye en el siguiente paso de Hito 1.</p>
       )}
     </div>
