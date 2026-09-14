@@ -35,4 +35,7 @@ Los menos confiables del catálogo actual (documentado en `data.ts` vía `nota` 
 - `src/domain/logic.ts` — funciones puras, sin dependencias de UI ni de Firebase.
 - `src/domain/logic.test.ts` — un `describe` por regla.
 
-A partir de Hito 1: `src/storage` (persistencia, IndexedDB → Firestore detrás de la misma interfaz), `src/features` (pantallas), `src/components` (UI compartida).
+- `src/storage` — persistencia. `usePersistedState` es el único hook que habla con IndexedDB (vía `idb-keyval`); `AppStateContext` junta las 5 secciones (`config`, `historial`, `semestre`, `plan`, `catalogo` — misma forma que tendrán los documentos de Firestore en Hito 2). En Hito 2, este es el archivo que cambia de adaptador; las pantallas no deberían tener que tocarse.
+- `src/components` — UI compartida. `useDraftValue` es el hook a usar en **cualquier** input de texto/número: estado local, confirma en blur/Enter. No controlar un input directo contra el estado global — así se perdió el foco en el prototipo.
+- `src/features/*` — una pantalla por carpeta. Los ítems de un periodo del plan (`SemestrePlan.c`) se identifican por posición, no por código, porque 'LE' se repite.
+

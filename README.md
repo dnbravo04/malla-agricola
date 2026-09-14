@@ -16,9 +16,9 @@ npm run build     # type-check + build de producción
 
 ## Estado del proyecto
 
-- **Hito 0 (en curso)**: catálogo del plan de estudios y lógica de dominio (`src/domain`), con tests de las 12 reglas de negocio. Sin interfaz.
-- **Hito 1**: paridad funcional con el prototipo, persistencia local (IndexedDB).
-- **Hito 2**: Firebase (Auth, Firestore, offline, PWA, Hosting).
+- **Hito 0**: catálogo del plan de estudios y lógica de dominio (`src/domain`), con tests de las 12 reglas de negocio.
+- **Hito 1**: paridad funcional con el prototipo — las 7 pantallas, persistencia local (IndexedDB), importador del respaldo del prototipo.
+- **Hito 2 (siguiente)**: Firebase (Auth, Firestore, offline, PWA, Hosting).
 - **Hito 3**: mejoras sobre el prototipo (faltas con fecha, notificaciones, historial de PAPA, exportar, lector de programas).
 
 Ver `CLAUDE.md` para las reglas de negocio y `DECISIONES.md` para decisiones técnicas tomadas sobre la marcha.
