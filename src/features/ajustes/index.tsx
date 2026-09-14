@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useDraftValue } from '../../components/useDraftValue'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
+import { CATALOGO_INICIAL, CONFIG_INICIAL, HISTORIAL_INICIAL, PLAN_INICIAL, SEMESTRE_INICIAL } from '../../domain/documentos'
 import { catalogoCompleto, creditosDisponibles, creditosPendientesPorAprobar, fuentePrerrequisitos, porCodigo, prerrequisitos } from '../../domain/logic'
 import { historialACsv, historialAMarkdown } from '../../domain/exportadores'
 import { importarRespaldoPrototipo } from '../../domain/importador'
@@ -285,11 +286,11 @@ export function Ajustes() {
             type="button"
             onClick={() => {
               if (!confirm('¿Borrar todo y volver a empezar?')) return
-              config.set(() => ({ metaPapa: 4.3, maxCr: 18, notaSup: 4.0, cupo: 205, adic: 0, disp: 0 }))
-              historial.set(() => ({}))
-              semestre.set(() => ({ evals: {}, asist: {}, horario: [] }))
-              plan.set(() => ({ plan: [], sim: { c: '', g: 2.5 } }))
-              catalogo.set(() => ({ custom: [], pre: {} }))
+              config.set(() => CONFIG_INICIAL)
+              historial.set(() => HISTORIAL_INICIAL)
+              semestre.set(() => SEMESTRE_INICIAL)
+              plan.set(() => PLAN_INICIAL)
+              catalogo.set(() => CATALOGO_INICIAL)
             }}
             className="rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido"
           >

@@ -14,7 +14,7 @@ const DEBOUNCE_MS = 600
  * se escribe en cada tecla). La UI nunca espera al disco: `set` actualiza en
  * memoria al instante y programa el guardado.
  */
-export function usePersistedState<T>(
+export function usePersistedState<T extends object>(
   clave: string,
   valorInicial: T,
 ): [T, (actualizar: T | ((anterior: T) => T)) => void, EstadoGuardado] {
@@ -29,7 +29,9 @@ export function usePersistedState<T>(
     leerDocumento<T>(clave)
       .then((guardado) => {
         if (cancelado || escritoRef.current) return
-        if (guardado !== undefined) setValor(guardado)
+        // Combina con el valor inicial: si el documento guardado es de antes de que se agregara un
+        // campo nuevo al tipo (como pasó con snapshotsPapa en Hito 3), no llega undefined y truena.
+        if (guardado !== undefined) setValor({ ...valorInicial, ...guardado })
         setEstado('guardado')
       })
       .catch(() => {
@@ -38,7 +40,8 @@ export function usePersistedState<T>(
     return () => {
       cancelado = true
     }
-  }, [clave])
+    // valorInicial: se espera una referencia estable (una constante *_INICIAL de domain/documentos.ts), no un literal nuevo cada render.
+  }, [clave, valorInicial])
 
   function actualizar(siguiente: T | ((anterior: T) => T)) {
     escritoRef.current = true

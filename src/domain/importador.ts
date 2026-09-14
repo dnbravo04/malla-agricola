@@ -1,4 +1,4 @@
-import type { CatalogoDoc, ConfigDoc, PlanDoc, SemestreDoc } from './documentos'
+import type { CatalogoDoc, ConfigDoc, PlanDoc, SemestreDoc, SnapshotPapa } from './documentos'
 import type { OverridesPrerrequisitos } from './logic'
 import type { Asignatura, Asistencia, BloqueHorario, Evaluacion, Historial, SemestrePlan } from './types'
 
@@ -89,6 +89,12 @@ export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
     }
   }
 
+  // Nunca lo tuvo el prototipo (es nuevo de Hito 3); si se reimporta un respaldo de esta misma app, se conserva.
+  const snapshotsPapa: SnapshotPapa[] = comoLista(raiz.snapshotsPapa).map((s) => {
+    const o = comoObjeto(s)
+    return { periodo: comoTexto(o.periodo), papa: comoNumero(o.papa, 0), creditos: comoNumero(o.creditos, 0), fecha: comoTexto(o.fecha) }
+  })
+
   const sim = comoObjeto(raiz.sim)
 
   return {
@@ -111,6 +117,7 @@ export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
       plan: {
         plan: comoLista(raiz.plan) as SemestrePlan[],
         sim: { c: comoTexto(sim.c), g: comoNumero(sim.g, 2.5) },
+        snapshotsPapa,
       },
       catalogo: {
         custom: comoLista(raiz.custom) as Asignatura[],

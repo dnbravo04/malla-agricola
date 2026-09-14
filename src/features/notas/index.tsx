@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import type { SnapshotPapa } from '../../domain/documentos'
 import { catalogoCompleto, notasProyectadas, papa, papaFinal, puntosGraficaPapa } from '../../domain/logic'
 import { useAppState } from '../../storage/AppStateContext'
 import { PapaChart } from './PapaChart'
@@ -53,6 +55,16 @@ export function Notas() {
 
   const puntos = puntosGraficaPapa(todas, h, plan.valor.plan, config.valor.notaSup, semestre.valor.evals)
 
+  const [periodoCierre, setPeriodoCierre] = useState('')
+
+  function cerrarPeriodo() {
+    const periodo = periodoCierre.trim()
+    if (!periodo || p.papa == null) return
+    const nuevo: SnapshotPapa = { periodo, papa: p.papa, creditos: p.creditos, fecha: new Date().toISOString().slice(0, 10) }
+    plan.set((prev) => ({ ...prev, snapshotsPapa: [...prev.snapshotsPapa, nuevo] }))
+    setPeriodoCierre('')
+  }
+
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
@@ -77,6 +89,18 @@ export function Notas() {
           <p className="mt-2 text-xs text-tinta-2">
             El PAPA pondera por créditos e incluye reprobadas. Las validaciones no tienen nota y no entran.
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-papel-2 pt-2.5">
+            <input
+              value={periodoCierre}
+              onChange={(e) => setPeriodoCierre(e.target.value)}
+              placeholder="2026-2S"
+              className="w-24 rounded border border-linea px-2 py-1 text-sm"
+            />
+            <button type="button" onClick={cerrarPeriodo} disabled={!periodoCierre.trim()} className="rounded-md border border-tinta px-2.5 py-1 text-sm disabled:opacity-50">
+              Cerrar periodo
+            </button>
+            <span className="text-xs text-tinta-2">guarda una foto del PAPA de hoy ({fmt(p.papa)}), para ver la trayectoria real más adelante</span>
+          </div>
         </div>
 
         <div className="rounded-lg border border-linea bg-blanco p-3.5">
@@ -145,6 +169,46 @@ export function Notas() {
             </table>
           )}
         </div>
+
+        {plan.valor.snapshotsPapa.length > 0 && (
+          <div className="rounded-lg border border-linea bg-blanco p-3.5">
+            <h2 className="text-base font-semibold">Historial de PAPA por periodo cerrado</h2>
+            <p className="mt-1 text-xs text-tinta-2">
+              Una foto fija de cuando cerraste cada periodo — no se recalcula aunque después edites una nota vieja.
+            </p>
+            <table className="mt-2 w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-tinta-2">
+                  <th className="pb-1 font-medium">Periodo</th>
+                  <th className="pb-1 text-right font-medium">PAPA</th>
+                  <th className="pb-1 text-right font-medium">Créditos</th>
+                  <th className="pb-1 font-medium">Cerrado</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.valor.snapshotsPapa.map((s, i) => (
+                  <tr key={i} className="border-t border-papel-2">
+                    <td className="py-1">{s.periodo}</td>
+                    <td className="py-1 text-right">{s.papa.toFixed(2)}</td>
+                    <td className="py-1 text-right">{s.creditos}</td>
+                    <td className="py-1">{s.fecha}</td>
+                    <td className="py-1 text-right">
+                      <button
+                        type="button"
+                        onClick={() => plan.set((prev) => ({ ...prev, snapshotsPapa: prev.snapshotsPapa.filter((_, j) => j !== i) }))}
+                        aria-label="Quitar"
+                        className="text-tinta-2"
+                      >
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   )

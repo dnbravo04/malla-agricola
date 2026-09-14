@@ -22,9 +22,19 @@ export interface SemestreDoc {
   horario: BloqueHorario[]
 }
 
+/** Foto fija del PAPA real al cerrar un periodo — no se recalcula después aunque se editen notas viejas (regla de Hito 3). */
+export interface SnapshotPapa {
+  periodo: string
+  papa: number
+  creditos: number
+  /** Fecha ISO 'YYYY-MM-DD' en la que se cerró el periodo (no la del periodo académico, sino cuándo se tomó la foto). */
+  fecha: string
+}
+
 export interface PlanDoc {
   plan: SemestrePlan[]
   sim: { c: string; g: number }
+  snapshotsPapa: SnapshotPapa[]
 }
 
 export interface CatalogoDoc {
@@ -35,5 +45,5 @@ export interface CatalogoDoc {
 export const CONFIG_INICIAL: ConfigDoc = { metaPapa: 4.3, maxCr: 18, notaSup: 4.0, cupo: 205, adic: 0, disp: 0 }
 export const HISTORIAL_INICIAL: Historial = {}
 export const SEMESTRE_INICIAL: SemestreDoc = { evals: {}, asist: {}, horario: [] }
-export const PLAN_INICIAL: PlanDoc = { plan: [], sim: { c: '', g: 2.5 } }
+export const PLAN_INICIAL: PlanDoc = { plan: [], sim: { c: '', g: 2.5 }, snapshotsPapa: [] }
 export const CATALOGO_INICIAL: CatalogoDoc = { custom: [], pre: {} }

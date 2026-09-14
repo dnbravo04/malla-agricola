@@ -22,8 +22,8 @@ describe('hayDatosLocalesParaMigrar', () => {
   })
 
   it('sí ofrece migrar si solo hay un plan armado (sin historial todavía)', () => {
-    expect(hayDatosLocalesParaMigrar({ ...vacio, plan: { plan: [{ n: '2027-1S', c: ['1000004'] }], sim: { c: '', g: 2.5 } } })).toBe(
-      true,
-    )
+    expect(
+      hayDatosLocalesParaMigrar({ ...vacio, plan: { ...PLAN_INICIAL, plan: [{ n: '2027-1S', c: ['1000004'] }] } }),
+    ).toBe(true)
   })
 })
