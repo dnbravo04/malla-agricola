@@ -37,9 +37,9 @@ export interface Asignatura {
   custom?: boolean
 }
 
-/** Estado registrado de una asignatura ya cursada o en curso. */
+/** Estado registrado de una asignatura ya cursada, en curso o cancelada. */
 export interface Registro {
-  e: 'aprobada' | 'reprobada' | 'curso'
+  e: 'aprobada' | 'reprobada' | 'curso' | 'cancelada'
   /** Nota final 0.0–5.0. null si fue aprobada por validación/suficiencia. */
   g: number | null
   /** Periodo, formato '2026-1S' / '2026-2S'. */
@@ -93,7 +93,7 @@ export interface SemestrePlan {
   c: string[]
 }
 
-export type EstadoAsignatura = 'aprobada' | 'reprobada' | 'curso' | 'disponible' | 'bloqueada'
+export type EstadoAsignatura = 'aprobada' | 'reprobada' | 'curso' | 'cancelada' | 'disponible' | 'bloqueada'
 
 export interface OpcionOptativa {
   c: string
