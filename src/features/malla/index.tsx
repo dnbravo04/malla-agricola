@@ -13,6 +13,7 @@ import {
 import type { Asignatura, EstadoAsignatura } from '../../domain/types'
 import { useAppState } from '../../storage/AppStateContext'
 import { Detalle } from './Detalle'
+import { ResumenCreditos } from './ResumenCreditos'
 
 type Filtro = 'todas' | 'F' | 'D' | 'disponible' | 'proximo' | 'bloqueada' | 'plan'
 
@@ -121,6 +122,8 @@ export function Malla() {
 
   return (
     <section>
+      <ResumenCreditos todas={todas} historial={historial.valor} plan={plan.valor.plan} />
+
       <div className="mb-3 flex flex-wrap items-center gap-1.5 text-sm">
         {(Object.keys(ETIQUETAS_FILTRO) as Filtro[]).map((f) => (
           <button

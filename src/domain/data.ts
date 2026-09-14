@@ -11,12 +11,19 @@ export const COMP: Record<Componente, string> = {
   NIV: 'Nivelación',
 }
 
-/** Créditos exigidos por componente (regla 11). Nivelación no forma parte de los 180 del plan. */
+/**
+ * Créditos exigidos por componente (regla 11). Nivelación no forma parte de
+ * los 180 del plan. `DOpt` es 3, no 9: el PDF del Acuerdo 30 decía
+ * "Disciplinar optativo: 9", pero el resumen de créditos real del SIA
+ * (Historia académica > Resumen de créditos) confirma 3 — y solo con 3 la
+ * suma de tipologías da los 180 totales que el propio SIA reporta
+ * (49+10+76+3+36+6=180; con 9 daría 186). Se prioriza el SIA sobre el PDF.
+ */
 export const EXIGIDOS: Record<Componente, number> = {
   FO: 49,
   FOpt: 10,
   DO: 76,
-  DOpt: 9,
+  DOpt: 3,
   LE: 36,
   TG: 6,
   NIV: 16,
