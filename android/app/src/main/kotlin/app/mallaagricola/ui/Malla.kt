@@ -209,7 +209,7 @@ private fun Prerrequisitos(x: Asignatura, estado: EstadoApp, catalogo: List<Asig
             cumple -> "aprobada"
             else -> "pendiente"
         }
-        val (fondo, color) = if (cumple) Paleta.brote2 to Paleta.brote else Paleta.piedra2 to Paleta.tinta2
+        val (fondo, color) = if (cumple) Paleta.brote2 to Paleta.broteTxt else Paleta.piedra2 to Paleta.tinta2
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(nombres, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Etiqueta(nota, fondo, color)

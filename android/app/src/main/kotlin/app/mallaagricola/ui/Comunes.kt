@@ -40,8 +40,8 @@ fun EtiquetaEstado(e: EstadoAsignatura, modifier: Modifier = Modifier) {
 fun EtiquetaFuente(f: FuentePrerrequisito) {
     when (f) {
         FuentePrerrequisito.norma -> Etiqueta("norma · Acuerdo 030", Paleta.riego2, Paleta.riego)
-        FuentePrerrequisito.sia -> Etiqueta("SIA · editado por ti", Paleta.brote2, Paleta.brote)
-        FuentePrerrequisito.inferido -> Etiqueta("inferido", Paleta.sol2, Paleta.sol)
+        FuentePrerrequisito.sia -> Etiqueta("SIA · editado por ti", Paleta.brote2, Paleta.broteTxt)
+        FuentePrerrequisito.inferido -> Etiqueta("inferido", Paleta.sol2, Paleta.solTxt)
     }
 }
 
@@ -70,7 +70,7 @@ fun AvisoPapa(real: Double?, proyectado: Double?) {
                 fontSize = 13.sp,
             )
         }
-        AlertaPapa.advertencia -> Aviso(Paleta.sol2, Paleta.sol) {
+        AlertaPapa.advertencia -> Aviso(Paleta.sol2, Paleta.solTxt) {
             val realBajo = real != null && real < 3.3
             Text(
                 if (realBajo) {
@@ -93,7 +93,7 @@ fun AvisoPapa(real: Double?, proyectado: Double?) {
 fun AvisoCupo(cupo: ResumenCupo, calibrado: Boolean) {
     if (cupo.margen >= 0) return
     if (!calibrado) {
-        Aviso(Paleta.sol2, Paleta.sol) {
+        Aviso(Paleta.sol2, Paleta.solTxt) {
             Text(
                 "Margen de cupo estimado: ${cupo.margen}. Con lo que tienes cargado, el cupo no alcanzaría para inscribir lo " +
                     "que falta (art. 44, num. 4). Es una estimación: compárala con el cupo de tu SIA en Ajustes y, cuando " +
