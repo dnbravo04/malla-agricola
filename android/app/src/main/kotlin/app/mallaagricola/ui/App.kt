@@ -86,7 +86,14 @@ fun App(estado: EstadoApp, vm: AppViewModel, onIniciarSesion: () -> Unit) {
                     }
                     if (vistaHorario) HorarioScreen(estado, catalogo, vm, hoy) else SemestreScreen(estado, catalogo, vm, hoy)
                 }
-                2 -> PlaneadorScreen(estado, catalogo, vm)
+                2 -> {
+                    var vistaOptativas by rememberSaveable { mutableStateOf(false) }
+                    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !vistaOptativas, onClick = { vistaOptativas = false }, label = { Text("Planeador") })
+                        FilterChip(selected = vistaOptativas, onClick = { vistaOptativas = true }, label = { Text("Optativas") })
+                    }
+                    if (vistaOptativas) OptativasScreen(estado, catalogo) else PlaneadorScreen(estado, catalogo, vm)
+                }
                 3 -> NotasScreen(estado, catalogo, cupo, calibrado)
                 else -> AjustesScreen(estado, vm, onIniciarSesion)
             }

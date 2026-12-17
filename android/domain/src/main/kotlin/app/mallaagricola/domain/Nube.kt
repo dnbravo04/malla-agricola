@@ -100,3 +100,7 @@ private fun Any?.aJson(): JsonElement = when (this) {
     is Number -> JsonPrimitive(this)
     else -> JsonNull // p. ej. el Timestamp de `actualizadoEn`: no es parte del modelo
 }
+
+/** Lee el `datos` de un respaldo guardado en Firestore (lo que escribe `aDatosRespaldo`). */
+fun estadoDesdeRespaldo(datos: Map<String, Any?>): EstadoApp? =
+    runCatching { JsonApp.decodeFromJsonElement(EstadoApp.serializer(), datos.aJson()) }.getOrNull()

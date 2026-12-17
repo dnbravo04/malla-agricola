@@ -1,7 +1,10 @@
 package app.mallaagricola
 
 import app.mallaagricola.domain.EstadoApp
+import app.mallaagricola.domain.Respaldo
 import app.mallaagricola.domain.Seccion
+import app.mallaagricola.domain.estadoDesdeRespaldo
+import app.mallaagricola.domain.vacio
 import app.mallaagricola.domain.aDatos
 import app.mallaagricola.domain.aDatosRespaldo
 import app.mallaagricola.domain.con
@@ -81,12 +84,30 @@ class Nube(private val uid: String) {
         return e
     }
 
-    /** Guarda una copia en `usuarios/{uid}/respaldos/{fecha}` y deja solo las últimas `MAX_RESPALDOS`. */
-    suspend fun guardarRespaldo(estado: EstadoApp) {
+    /**
+     * Guarda una copia en `usuarios/{uid}/respaldos/{fecha}` y deja solo las últimas `MAX_RESPALDOS`.
+     * No espera la confirmación del servidor (sin conexión quedaría colgado): la escritura queda en cola
+     * antes que las que vienen después. Un estado vacío no se respalda.
+     */
+    fun guardarRespaldo(estado: EstadoApp) {
+        if (estado.vacio()) return
         val respaldos = db.collection("usuarios").document(uid).collection("respaldos")
         val fecha = java.time.Instant.now().toString()
-        respaldos.document(fecha).set(mapOf("fecha" to fecha, "datos" to estado.aDatosRespaldo())).espera()
-        val viejos = respaldos.orderBy("fecha", Query.Direction.DESCENDING).limit(MAX_RESPALDOS + 10L).get().espera().documents
-        viejos.drop(MAX_RESPALDOS).forEach { it.reference.delete() }
+        respaldos.document(fecha).set(mapOf("fecha" to fecha, "datos" to estado.aDatosRespaldo()))
+            .addOnSuccessListener {
+                respaldos.orderBy("fecha", Query.Direction.DESCENDING).limit(MAX_RESPALDOS + 10L).get().addOnSuccessListener { q ->
+                    q.documents.drop(MAX_RESPALDOS).forEach { it.reference.delete() }
+                }
+            }
     }
+
+    /** Los respaldos guardados, del más nuevo al más viejo. */
+    suspend fun listarRespaldos(): List<Respaldo> =
+        db.collection("usuarios").document(uid).collection("respaldos")
+            .orderBy("fecha", Query.Direction.DESCENDING).limit(MAX_RESPALDOS.toLong()).get().espera().documents
+            .mapNotNull { d ->
+                @Suppress("UNCHECKED_CAST")
+                val datos = (d.get("datos") as? Map<String, Any?>)?.let(::estadoDesdeRespaldo) ?: return@mapNotNull null
+                Respaldo(d.getString("fecha") ?: d.id, datos)
+            }
 }

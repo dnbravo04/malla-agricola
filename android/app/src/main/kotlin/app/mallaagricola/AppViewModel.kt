@@ -3,16 +3,20 @@ package app.mallaagricola
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.mallaagricola.domain.Asignatura
+import app.mallaagricola.domain.Asistencia
 import app.mallaagricola.domain.CierreAsignatura
 import app.mallaagricola.domain.ConfigDoc
 import app.mallaagricola.domain.EstadoApp
 import app.mallaagricola.domain.Evaluacion
 import app.mallaagricola.domain.Intento
 import app.mallaagricola.domain.PlanDoc
+import app.mallaagricola.domain.Respaldo
 import app.mallaagricola.domain.SemestreDoc
 import app.mallaagricola.domain.Seccion
 import app.mallaagricola.domain.cerrarSemestre
 import app.mallaagricola.domain.con
+import app.mallaagricola.domain.estadoDesdeJson
 import app.mallaagricola.domain.registrarIntento
 import app.mallaagricola.domain.vacio
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +29,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Dónde están los datos que se ven ahora. */
@@ -142,12 +147,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching {
                 val enNube = n.leerTodo()
-                if (!enNube.vacio()) n.guardarRespaldo(enNube)
+                n.guardarRespaldo(enNube)
                 n.reemplazarTodo(locales)
             }.onSuccess { avisar("Datos del teléfono subidos a tu cuenta") }
                 .onFailure { avisar("No se pudieron subir los datos: ${it.message ?: "error de red"}") }
         }
     }
+
+    // ---------- catálogo propio y prerrequisitos ----------
+
+    fun agregarAsignatura(x: Asignatura) = actualizar { e -> e.copy(catalogo = e.catalogo.copy(custom = e.catalogo.custom.filter { it.c != x.c } + x)) }
+
+    fun quitarAsignaturaPropia(codigo: String) = actualizar { e -> e.copy(catalogo = e.catalogo.copy(custom = e.catalogo.custom.filter { it.c != codigo })) }
+
+    fun guardarPrerrequisitos(codigo: String, lista: List<String>) = actualizar { e -> e.copy(catalogo = e.catalogo.copy(pre = e.catalogo.pre + (codigo to lista))) }
+
+    fun guardarAsistencia(codigo: String, asistencia: Asistencia?) = editarSemestre { s ->
+        s.copy(asist = if (asistencia == null) s.asist - codigo else s.asist + (codigo to asistencia))
+    }
+
+    // ---------- respaldos ----------
+
+    /** Los respaldos de donde estén los datos: la cuenta (Firestore) o este teléfono (invitado). */
+    suspend fun listarRespaldos(): List<Respaldo> = withContext(Dispatchers.IO) {
+        val n = nube
+        if (n != null) n.listarRespaldos() else almacen.leerRespaldos()
+    }
+
+    private fun fechaAhora() = java.time.Instant.now().toString()
+
+    /**
+     * Reemplaza todo el estado por `nuevo` (restaurar, cargar un JSON, borrar todo). Antes guarda una copia
+     * de lo que había, y con sesión no se edita hasta que llegó todo de la nube: nunca se sobrescribe sin copia.
+     */
+    fun reemplazarTodo(nuevo: EstadoApp) {
+        val n = nube
+        if (n != null) {
+            if (origen.value != Origen.NUBE) return
+            n.guardarRespaldo(nubeEstado.value)
+            nubeEstado.value = nuevo
+            n.reemplazarTodo(nuevo)
+        } else {
+            val antes = local.value
+            local.value = nuevo
+            viewModelScope.launch(Dispatchers.IO) {
+                almacen.guardarRespaldo(antes, fechaAhora())
+                almacen.guardar(antes, nuevo)
+            }
+        }
+    }
+
+    /** `false` si el texto no se parece a un respaldo (no se toca nada). */
+    fun cargarJson(texto: String): Boolean {
+        val e = estadoDesdeJson(texto) ?: return false
+        reemplazarTodo(e)
+        return true
+    }
+
+    fun borrarTodo() = reemplazarTodo(EstadoApp())
 
     suspend fun nubeTieneHistorial(): Boolean = runCatching { nube?.tieneHistorial() ?: false }.getOrDefault(false)
 
