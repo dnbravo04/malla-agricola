@@ -147,10 +147,13 @@ describe('regla 1 — intentos: el PAPA usa todos (art. 42), el promedio académ
 describe('aviso de PAPA bajo (art. 44)', () => {
   it.each([
     [3.5, 3.6, null],
-    [3.4, 3.2, 'advertencia'],
+    [3.4, 3.2, null], // el proyectado solo avisa si baja de 3.0
+    [3.4, 2.9, 'advertencia'],
     [3.1, null, 'advertencia'],
-    [3.1, 2.9, 'grave'],
+    [3.1, 2.9, 'advertencia'],
+    [2.95, 3.8, 'grave'], // el real manda aunque el proyectado sea bueno
     [2.55, null, 'grave'],
+    [null, 2.5, 'advertencia'],
     [null, null, null],
   ])('alertaPapa(%s, %s) === %s', (real, proy, esperado) => {
     expect(alertaPapa(real, proy)).toBe(esperado)
@@ -772,21 +775,21 @@ describe('puntosGraficaPapa', () => {
   })
 })
 
-describe('prerrequisitos: catálogo del Acuerdo 030 confirmado, agregadas a mano inferidas, override confirmado', () => {
+describe('prerrequisitos: catálogo = norma (Acuerdo 030), agregadas a mano = inferido, override = SIA', () => {
   const asignatura: Asignatura = { c: 'X', n: 'X', cr: 3, k: 'FO', s: 1, p: ['A'] }
   const custom: Asignatura = { ...asignatura, c: 'Y', custom: true }
 
   it('sin override, usa el prerrequisito del catálogo', () => {
     expect(prerrequisitos(asignatura, {})).toEqual(['A'])
-    expect(fuentePrerrequisitos(asignatura, {})).toBe('confirmado')
+    expect(fuentePrerrequisitos(asignatura, {})).toBe('norma')
     expect(fuentePrerrequisitos(custom, {})).toBe('inferido')
   })
 
   it('con override del usuario, lo reemplaza y queda confirmado', () => {
     const overrides = { X: ['Z'], Y: [] }
     expect(prerrequisitos(asignatura, overrides)).toEqual(['Z'])
-    expect(fuentePrerrequisitos(asignatura, overrides)).toBe('confirmado')
-    expect(fuentePrerrequisitos(custom, overrides)).toBe('confirmado')
+    expect(fuentePrerrequisitos(asignatura, overrides)).toBe('sia')
+    expect(fuentePrerrequisitos(custom, overrides)).toBe('sia')
   })
 
   it("'A|B' se cumple con cualquiera de las dos", () => {

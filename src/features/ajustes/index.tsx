@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useDraftValue } from '../../components/useDraftValue'
+import { EtiquetaFuente } from '../../components/EtiquetaFuente'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
 import { CATALOGO_INICIAL, CONFIG_INICIAL, HISTORIAL_INICIAL, PLAN_INICIAL, SEMESTRE_INICIAL } from '../../domain/documentos'
@@ -321,13 +322,7 @@ export function Ajustes() {
             <label className="mb-0.5 block text-xs text-tinta-2">
               Prerrequisitos (códigos separados por coma; A|B = A o B; vacío = ninguno){' '}
               {codigoSeleccionado && (
-                <span className="text-sol">
-                  {codigoSeleccionado in catalogo.valor.pre
-                    ? '· editados por ti'
-                    : asignaturaSel && fuentePrerrequisitos(asignaturaSel, catalogo.valor.pre) === 'inferido'
-                      ? '· inferido'
-                      : '· según el Acuerdo 030 de 2016'}
-                </span>
+                asignaturaSel && <EtiquetaFuente fuente={fuentePrerrequisitos(asignaturaSel, catalogo.valor.pre)} />
               )}
             </label>
             <input value={preTexto} onChange={(e) => setPreTexto(e.target.value)} className="w-full rounded border border-linea px-2 py-1" />

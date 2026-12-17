@@ -9,6 +9,15 @@ export type Componente = 'FO' | 'FOpt' | 'DO' | 'DOpt' | 'LE' | 'TG' | 'NIV'
  */
 export type Fuente = 'confirmado' | 'inferido'
 
+/**
+ * De dónde sale un prerrequisito: 'norma' (Acuerdo 030 de 2016, verificado
+ * contra el texto pero no contra el SIA), 'sia' (lo editó el usuario en
+ * Ajustes, se asume que lo revisó contra su SIA) o 'inferido' (asignatura
+ * agregada a mano, sin verificar). Solo 'sia' es 'confirmado' en sentido
+ * estricto: la norma puede diferir de lo que el SIA exige en la práctica.
+ */
+export type FuentePrerrequisito = 'norma' | 'sia' | 'inferido'
+
 export interface Asignatura {
   /** Código SIA. Para materias sin código real (plantillas de optativa) se usa un slug tipo 'OPT-FIS'. */
   c: string
@@ -22,9 +31,9 @@ export interface Asignatura {
   s: number
   /**
    * Códigos de los prerrequisitos (de matrícula). 'A|B' = basta con A o con B.
-   * Los del catálogo base salen del Acuerdo 030 de 2016 ('confirmado'); los de
+   * Los del catálogo base salen del Acuerdo 030 de 2016 ('norma'); los de
    * asignaturas agregadas por el usuario, 'inferido'; un override en Ajustes
-   * es 'confirmado' (ver `fuentePrerrequisitos` en `logic.ts`).
+   * es 'sia' (ver `fuentePrerrequisitos` en `logic.ts`).
    */
   p: string[]
   /** Créditos aprobados del plan (180, sin nivelación) para poder inscribirla. Para asignaturas agregadas a mano. */

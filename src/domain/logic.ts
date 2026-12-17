@@ -6,7 +6,7 @@ import type {
   Componente,
   EstadoAsignatura,
   Evaluacion,
-  Fuente,
+  FuentePrerrequisito,
   Historial,
   Intento,
   Registro,
@@ -59,13 +59,13 @@ export function codigosPrerrequisito(asignatura: Asignatura, overrides: Override
 }
 
 /**
- * Override del usuario en Ajustes: 'confirmado' (lo revisó contra su SIA).
- * Catálogo base: 'confirmado' (verificado contra el Acuerdo 030 de 2016).
+ * Override del usuario en Ajustes: 'sia' (se asume que lo revisó contra su SIA).
+ * Catálogo base: 'norma' (verificado contra el Acuerdo 030 de 2016, no contra el SIA).
  * Asignatura agregada a mano sin override: 'inferido'.
  */
-export function fuentePrerrequisitos(asignatura: Asignatura, overrides: OverridesPrerrequisitos): Fuente {
-  if (asignatura.c in overrides) return 'confirmado'
-  return asignatura.custom ? 'inferido' : 'confirmado'
+export function fuentePrerrequisitos(asignatura: Asignatura, overrides: OverridesPrerrequisitos): FuentePrerrequisito {
+  if (asignatura.c in overrides) return 'sia'
+  return asignatura.custom ? 'inferido' : 'norma'
 }
 
 /**
@@ -223,13 +223,15 @@ export type AlertaPapa = 'grave' | 'advertencia' | null
 
 /**
  * Art. 44 num. 3: un PAPA menor que 3.0 hace perder la calidad de
- * estudiante. 'grave' si el real o el proyectado está por debajo de 3.0;
- * 'advertencia' por debajo de 3.3 (margen para reaccionar).
+ * estudiante. 'grave' solo con el PAPA real por debajo de 3.0: es el que
+ * cuenta. 'advertencia' (aparte y más suave) si el real está bajo 3.3
+ * (margen que se fijó aquí, no sale de la norma) o si el proyectado, que
+ * es solo una estimación con lo evaluado a medias, queda bajo 3.0.
  */
 export function alertaPapa(real: number | null, proyectado: number | null): AlertaPapa {
-  const valores = [real, proyectado].filter((v) => v != null)
-  if (valores.some((v) => v < 3.0)) return 'grave'
-  if (valores.some((v) => v < 3.3)) return 'advertencia'
+  if (real != null && real < 3.0) return 'grave'
+  if (real != null && real < 3.3) return 'advertencia'
+  if (proyectado != null && proyectado < 3.0) return 'advertencia'
   return null
 }
 

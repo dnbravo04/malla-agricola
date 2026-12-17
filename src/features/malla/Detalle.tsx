@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { EtiquetaFuente } from '../../components/EtiquetaFuente'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
 import {
@@ -267,13 +268,7 @@ export function Detalle({ codigo }: { codigo: string }) {
           <div className="mt-2">
             <p className="text-xs text-tinta-2">
               Prerrequisitos{' '}
-              {fuenteReqs === 'inferido' ? (
-                <span className="rounded bg-sol-2 px-1 py-0.5 text-[11px] text-sol" title="Agregada a mano: no verificada">
-                  inferido
-                </span>
-              ) : (
-                <span className="text-[11px]">· {codigo in overrides ? 'editados por ti en Ajustes' : 'Acuerdo 030 de 2016'}</span>
-              )}
+              <EtiquetaFuente fuente={fuenteReqs} />
             </p>
             <ul className="mt-1 flex flex-col gap-0.5 text-sm">
               {reqs.map((requisito) => (
