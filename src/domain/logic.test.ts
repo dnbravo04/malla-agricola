@@ -506,6 +506,11 @@ describe('regla 12 — planeación asume aprobado lo de antes en el orden del pl
     expect(resultado.invalidos).toEqual(['B'])
   })
 
+  it('avisa si un periodo con algo inscrito queda bajo 10 créditos (art. 10)', () => {
+    const plan: SemestrePlan[] = [{ n: 'P0', c: ['A'] }, { n: 'P1', c: [] }, { n: 'P2', c: ['LE', 'LE', 'LE', 'LE'] }]
+    expect(validarPlan(plan, catalogo, {}, {}, 18).map((r) => r.bajoMinimo)).toEqual([true, false, false])
+  })
+
   it('creditosAcumuladosHastaPeriodo suma aprobados + en curso + lo planeado antes', () => {
     const historial: Historial = { A: reg('aprobada', 4.0) }
     const plan: SemestrePlan[] = [{ n: 'P0', c: ['B'] }, { n: 'P1', c: [] }]

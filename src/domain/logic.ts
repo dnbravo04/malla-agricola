@@ -625,10 +625,16 @@ export function cumplePrerrequisitosEnPeriodo(
   return cumpleEnContexto(x, contextoPeriodo(catalogo, historial, plan, indice), overrides)
 }
 
+/** Art. 10 del Acuerdo 008 de 2008: mínimo de créditos por periodo en pregrado (el Consejo de Facultad puede autorizar menos). */
+export const CREDITOS_MINIMOS_PERIODO = 10
+
 export interface ResultadoValidacionPeriodo {
   /** Créditos totales del periodo (incluye 'LE' a 3 créditos c/u). */
   creditos: number
+  /** Pasa del tope que fijó el usuario (preferencia propia: el reglamento no fija un máximo). */
   excedeTope: boolean
+  /** Tiene algo inscrito pero menos de 10 créditos (art. 10: mínimo de pregrado, salvo autorización). */
+  bajoMinimo: boolean
   /** Códigos del periodo que no cumplen prerrequisitos asumiendo el orden del plan. */
   invalidos: string[]
 }
@@ -652,7 +658,12 @@ export function validarPlan(
       const x = porCodigo(catalogo, c)
       return !x || !cumpleEnContexto(x, ctx, overrides)
     })
-    return { creditos, excedeTope: creditos > maxCreditosPorPeriodo, invalidos }
+    return {
+      creditos,
+      excedeTope: creditos > maxCreditosPorPeriodo,
+      bajoMinimo: sem.c.length > 0 && creditos < CREDITOS_MINIMOS_PERIODO,
+      invalidos,
+    }
   })
 }
 

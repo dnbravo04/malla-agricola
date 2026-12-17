@@ -37,6 +37,7 @@ export function Planeador() {
   const restan = 180 - aprobadosYCurso - planeados
   const materiasInvalidas = validacion.reduce((a, v) => a + v.invalidos.length, 0)
   const periodosSobreTope = validacion.filter((v) => v.excedeTope).length
+  const periodosBajoMinimo = validacion.filter((v) => v.bajoMinimo).length
   const ultimoPeriodo = periodos.length ? periodos[periodos.length - 1].n : '—'
   const semestresEstimados = Math.ceil(Math.max(0, restan) / config.valor.maxCr)
   const papaAlFinal = papaFinal(todas, historial.valor, periodos, config.valor.notaSup, semestre.valor.evals)
@@ -50,7 +51,9 @@ export function Planeador() {
       <div className="rounded-lg border border-linea bg-blanco p-3.5">
         <div className="mb-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
-            <label className="mb-0.5 block text-xs text-tinta-2">Tope de créditos por semestre</label>
+            <label className="mb-0.5 block text-xs text-tinta-2" title="El reglamento no fija un máximo; este tope es tuyo">
+              Tu tope de créditos por semestre
+            </label>
             <input
               value={maxCr.borrador}
               onChange={(e) => maxCr.setBorrador(e.target.value)}
@@ -120,13 +123,20 @@ export function Planeador() {
           )}
           {periodosSobreTope > 0 && (
             <div>
-              <b className="text-oxido">{periodosSobreTope}</b> semestres por encima del tope
+              <b className="text-oxido">{periodosSobreTope}</b> semestres por encima de tu tope
+            </div>
+          )}
+          {periodosBajoMinimo > 0 && (
+            <div>
+              <b className="text-oxido">{periodosBajoMinimo}</b> semestres con menos de 10 créditos
             </div>
           )}
         </div>
         <p className="mt-2 text-xs text-tinta-2">
           Se asume que apruebas todo lo planeado antes; si algo queda en rojo es porque le falta un prerrequisito en ese
-          orden. "Autollenar" arma un plan tentativo respetando prerrequisitos y el tope.
+          orden. "Autollenar" arma un plan tentativo respetando prerrequisitos y tu tope. El tope es una preferencia tuya:
+          el Acuerdo 008 no fija un máximo, pero sí un mínimo de 10 créditos por periodo (art. 10), salvo autorización
+          del Consejo de Facultad (para 2026-1 y 2026-2 el art. 10 se exceptuó: resoluciones 2 y 30 de 2026).
         </p>
       </div>
 
@@ -146,6 +156,7 @@ export function Planeador() {
               maxCr={config.valor.maxCr}
               invalidos={validacion[i]?.invalidos ?? []}
               excedeTope={validacion[i]?.excedeTope ?? false}
+              bajoMinimo={validacion[i]?.bajoMinimo ?? false}
               onRenombrar={(nombre) => actualizarPeriodo(i, { ...periodo, n: nombre || periodo.n })}
               onEliminarPeriodo={() => plan.set((p) => ({ ...p, plan: p.plan.filter((_, j) => j !== i) }))}
               onQuitarItem={(posicion) => actualizarPeriodo(i, { ...periodo, c: periodo.c.filter((_, k) => k !== posicion) })}

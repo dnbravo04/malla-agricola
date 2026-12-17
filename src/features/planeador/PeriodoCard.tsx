@@ -13,6 +13,7 @@ export function PeriodoCard({
   maxCr,
   invalidos,
   excedeTope,
+  bajoMinimo,
   onRenombrar,
   onEliminarPeriodo,
   onQuitarItem,
@@ -28,6 +29,7 @@ export function PeriodoCard({
   maxCr: number
   invalidos: string[]
   excedeTope: boolean
+  bajoMinimo: boolean
   onRenombrar: (nombre: string) => void
   onEliminarPeriodo: () => void
   onQuitarItem: (posicion: number) => void
@@ -48,8 +50,11 @@ export function PeriodoCard({
           onKeyDown={nombre.onKeyDown}
           className="w-24 rounded border border-linea px-1.5 py-0.5 font-semibold"
         />
-        <span className={`text-xs ${excedeTope ? 'font-semibold text-oxido' : 'text-tinta-2'}`}>
-          {creditos}/{maxCr} cr
+        <span
+          className={`text-xs ${excedeTope || bajoMinimo ? 'font-semibold text-oxido' : 'text-tinta-2'}`}
+          title={bajoMinimo ? 'Menos de 10 créditos: el mínimo de pregrado (art. 10), salvo autorización' : `Tu tope: ${maxCr}`}
+        >
+          {creditos}/{maxCr} cr{bajoMinimo && ' · < 10'}
         </span>
         <button type="button" onClick={onEliminarPeriodo} className="text-tinta-2" aria-label="Eliminar periodo">
           ×
