@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Apariencia.iniciar(this)
         setContent {
             MallaTheme {
                 val estado by vm.estado.collectAsStateWithLifecycle()
