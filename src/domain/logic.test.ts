@@ -5,6 +5,7 @@ import {
   aprobadoHastaPeriodo,
   autoPlan,
   avanzarPeriodo,
+  candidatasParaPeriodo,
   claseNecesidad,
   creditosAprobadosDelPlan,
   creditosAcumuladosHastaPeriodo,
@@ -27,6 +28,7 @@ import {
   profundidad,
   proyeccion,
   puntosGraficaPapa,
+  sePuedePlanear,
   siguienteNombrePeriodo,
   validarPlan,
 } from './logic'
@@ -386,6 +388,61 @@ describe('planeador: autoPlan arma un plan válido respetando prerrequisitos y t
 
   it('EXIGIDOS.LE sigue siendo 36 (el autollenar asume ese número)', () => {
     expect(EXIGIDOS.LE).toBe(36)
+  })
+})
+
+describe('planeador: las reprobadas y canceladas se vuelven a planear', () => {
+  const catalogo: Asignatura[] = [
+    { c: 'NIV1', n: 'Mat básicas', cr: 4, k: 'NIV', s: 0, p: [] },
+    { c: 'A', n: 'A', cr: 4, k: 'FO', s: 1, p: [] },
+    { c: 'B', n: 'B', cr: 3, k: 'FO', s: 1, p: [] },
+    { c: 'C', n: 'C', cr: 3, k: 'FO', s: 1, p: [] },
+    { c: 'D', n: 'D', cr: 3, k: 'FO', s: 1, p: [] },
+  ]
+  const historial: Historial = {
+    NIV1: reg('reprobada', 2.8),
+    A: reg('reprobada', 2.3),
+    B: reg('cancelada', null),
+    C: reg('aprobada', 4.0),
+    D: reg('curso', null),
+  }
+
+  it('sePuedePlanear: sin registro, reprobada o cancelada sí; aprobada o en curso no', () => {
+    expect(sePuedePlanear(undefined)).toBe(true)
+    expect(sePuedePlanear(historial.A)).toBe(true)
+    expect(sePuedePlanear(historial.B)).toBe(true)
+    expect(sePuedePlanear(historial.C)).toBe(false)
+    expect(sePuedePlanear(historial.D)).toBe(false)
+  })
+
+  it('candidatas incluye las reprobadas/canceladas, nivelación reprobada incluida', () => {
+    const codigos = candidatasParaPeriodo(catalogo, historial, [{ n: 'P0', c: [] }], 0, {}).map((x) => x.c)
+    expect(codigos.sort()).toEqual(['A', 'B', 'NIV1'])
+  })
+
+  it('una nivelación nunca cursada no se propone (no es del plan de 180)', () => {
+    expect(candidatasParaPeriodo(catalogo, {}, [{ n: 'P0', c: [] }], 0, {}).map((x) => x.c)).not.toContain('NIV1')
+  })
+
+  it('creditosPorTipologia cuenta la reprobada planeada', () => {
+    const r = creditosPorTipologia(catalogo, historial, [{ n: 'P0', c: ['A', 'C'] }])
+    expect(r.FO.planeados).toBe(4) // A sí (se repite), C no (ya aprobada)
+  })
+
+  it('autoPlan vuelve a meter las reprobadas del usuario', () => {
+    const real: Historial = {
+      '1000001': reg('reprobada', 2.8, { per: '2026-1S' }),
+      '1000004': reg('reprobada', 2.3, { per: '2026-2S' }),
+      '1000024': reg('reprobada', 2.3, { per: '2026-2S' }),
+    }
+    const plan = autoPlan(BASE, real, {}, 18).flatMap((s) => s.c)
+    expect(plan).toContain('1000001')
+    expect(plan).toContain('1000004')
+    expect(plan).toContain('1000024')
+  })
+
+  it('la nivelación planeada no cuenta para los créditos acumulados del plan', () => {
+    expect(creditosAcumuladosHastaPeriodo(catalogo, {}, [{ n: 'P0', c: ['NIV1', 'A'] }], 1)).toBe(4)
   })
 })
 

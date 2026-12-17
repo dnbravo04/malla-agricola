@@ -10,6 +10,8 @@ import {
   porCodigo,
   prerrequisitos,
   profundidad,
+  sePuedePlanear,
+  siguienteNombrePeriodo,
 } from '../../domain/logic'
 import type { EstadoAsignatura, Registro } from '../../domain/types'
 
@@ -143,7 +145,10 @@ export function Detalle({ codigo }: { codigo: string }) {
     }
     const nuevo: Registro = { e: ee, g: validacion ? null : gg, per: periodo, val: validacion }
     historial.set((prev) => ({ ...prev, [codigo]: nuevo }))
-    plan.set((prev) => ({ ...prev, plan: prev.plan.map((s) => ({ ...s, c: s.c.filter((c) => c !== codigo) })) }))
+    // Solo sale del plan si ya no hay que cursarla; una reprobada o cancelada se queda para repetirla.
+    if (!sePuedePlanear(nuevo)) {
+      plan.set((prev) => ({ ...prev, plan: prev.plan.map((s) => ({ ...s, c: s.c.filter((c) => c !== codigo) })) }))
+    }
     mostrarToast('Guardado')
   }
 
@@ -155,7 +160,7 @@ export function Detalle({ codigo }: { codigo: string }) {
         return { ...prev, plan: copia }
       }
       if (prev.plan.length === 0) {
-        return { ...prev, plan: [{ n: 'próximo semestre', c: [codigo] }] }
+        return { ...prev, plan: [{ n: siguienteNombrePeriodo([], historial.valor), c: [codigo] }] }
       }
       const copia = [...prev.plan]
       copia[0] = { ...copia[0], c: [...copia[0].c, codigo] }
@@ -243,7 +248,7 @@ export function Detalle({ codigo }: { codigo: string }) {
         registro={registro}
         botones={
           <>
-            {!registro && x.s > 0 && (
+            {sePuedePlanear(registro) && (registro || x.s > 0) && (
               <button type="button" onClick={alternarPlan} className="rounded-md border border-tinta px-3 py-1.5">
                 {indicePlan >= 0 ? 'Quitar del plan' : 'Meter al plan'}
               </button>

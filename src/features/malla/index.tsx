@@ -9,6 +9,7 @@ import {
   estadoAsignatura,
   prerrequisitos,
   resumenEvaluaciones,
+  sePuedePlanear,
 } from '../../domain/logic'
 import type { Asignatura, EstadoAsignatura } from '../../domain/types'
 import { useAppState } from '../../storage/AppStateContext'
@@ -105,7 +106,7 @@ export function Malla() {
         etiqueta={etiquetaDe(x, estado)}
         atenuada={!pasaFiltro(x, estado)}
         resaltado={resaltadoDe(x.c)}
-        enPlan={enPlan(x.c) && !historial.valor[x.c]}
+        enPlan={enPlan(x.c) && sePuedePlanear(historial.valor[x.c])}
         onClick={() => setAbierto(abierto === x.c ? null : x.c)}
       />
     )
