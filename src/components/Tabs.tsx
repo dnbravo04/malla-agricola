@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+
 const TABS = [
   { id: 'malla', etiqueta: 'Malla' },
   { id: 'semestre', etiqueta: 'Semestre en curso' },
@@ -10,18 +12,28 @@ const TABS = [
 
 export type TabId = (typeof TABS)[number]['id']
 
+/** Una sola fila que se desliza de lado (en móvil eran tres filas), pegada arriba al hacer scroll. */
 export function Tabs({ activa, onCambiar }: { activa: TabId; onCambiar: (id: TabId) => void }) {
+  const refActiva = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    refActiva.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [activa])
   return (
-    <nav className="mb-4 mt-3 flex flex-wrap gap-1" role="tablist" aria-label="Secciones">
+    <nav
+      className="sticky top-0 z-20 -mx-4 mb-4 mt-3 flex gap-1.5 overflow-x-auto bg-papel/95 px-4 py-2 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      role="tablist"
+      aria-label="Secciones"
+    >
       {TABS.map((t) => (
         <button
           key={t.id}
+          ref={activa === t.id ? refActiva : undefined}
           type="button"
           role="tab"
           aria-selected={activa === t.id}
           onClick={() => onCambiar(t.id)}
-          className={`rounded-full border px-3.5 py-1.5 text-sm ${
-            activa === t.id ? 'border-tinta bg-tinta text-papel' : 'border-linea text-tinta-2'
+          className={`shrink-0 rounded-full border px-4 py-2 text-sm ${
+            activa === t.id ? 'border-tinta bg-tinta text-papel' : 'border-linea text-tinta-2 hover:border-tinta-2 hover:text-tinta'
           }`}
         >
           {t.etiqueta}

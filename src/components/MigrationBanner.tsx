@@ -60,7 +60,7 @@ export function MigrationBanner({ uid }: { uid: string }) {
           type="button"
           onClick={subir}
           disabled={subiendo}
-          className="rounded-md border border-plan bg-blanco px-2.5 py-1 text-plan disabled:opacity-50"
+          className="rounded-md border border-plan bg-blanco px-2.5 py-1 text-plan-txt disabled:opacity-50"
         >
           {subiendo ? 'Subiendo…' : 'Subir'}
         </button>

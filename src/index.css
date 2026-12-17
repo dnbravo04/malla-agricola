@@ -21,6 +21,11 @@
   --color-blanco: #fafbf6;
   --color-plan: #7b5ea7;
   --color-plan-2: #e6dff2;
+  /* Variantes de texto: los colores base de arriba (bordes, barras, fondos) no llegan a 4.5:1 sobre sus fondos suaves. */
+  --color-brote-txt: #33581f;
+  --color-sol-txt: #7a5000;
+  --color-plan-txt: #5d4287;
+  --color-piedra-txt: #5c6254;
 
   --font-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -29,4 +34,82 @@ body {
   background-color: var(--color-papel);
   color: var(--color-tinta);
   font-family: var(--font-sans);
+}
+
+/* Modo oscuro: los mismos tokens con valores propios (todos los pares de texto/fondo pasan 4.5:1). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-papel: #151a12;
+    --color-papel-2: #1d2419;
+    --color-tinta: #e8ecdc;
+    --color-tinta-2: #aab4a0;
+    --color-linea: #35402f;
+    --color-surco: #b8935a;
+    --color-riego: #6cb4d6;
+    --color-riego-2: #1b3441;
+    --color-brote: #8cc470;
+    --color-brote-2: #22331a;
+    --color-sol: #e2b04a;
+    --color-sol-2: #3a2d0e;
+    --color-oxido: #ec8c7c;
+    --color-oxido-2: #43211b;
+    --color-piedra: #8d9484;
+    --color-piedra-2: #2a3125;
+    --color-blanco: #1f271b;
+    --color-plan: #b79ee0;
+    --color-plan-2: #2e2540;
+    --color-brote-txt: #8cc470;
+    --color-sol-txt: #e2b04a;
+    --color-plan-txt: #b79ee0;
+    --color-piedra-txt: #8d9484;
+  }
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+/* Foco visible para quien navega con teclado, y manita en todo lo que se pulsa. */
+:focus-visible {
+  outline: 2px solid var(--color-riego);
+  outline-offset: 2px;
+}
+button,
+select,
+[role='tab'],
+summary,
+label:has(input[type='checkbox']) {
+  cursor: pointer;
+}
+button,
+a,
+select,
+input {
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    color 150ms;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* En pantallas táctiles, objetivos de al menos 44 px (WCAG 2.5.5 / Apple HIG). */
+@media (pointer: coarse) {
+  button,
+  select,
+  [role='tab'],
+  input:not([type='checkbox']):not([type='radio']) {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

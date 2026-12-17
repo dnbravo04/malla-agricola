@@ -104,7 +104,7 @@ export function CerrarSemestre({ enCurso, todas }: { enCurso: Asignatura[]; toda
                   {n == null || Number.isNaN(n) ? (
                     <span className="text-tinta-2">sigue en curso</span>
                   ) : estaAprobada(n) ? (
-                    <span className="text-brote">aprobada con {redondearNota(n).toFixed(1)}</span>
+                    <span className="text-brote-txt">aprobada con {redondearNota(n).toFixed(1)}</span>
                   ) : (
                     <span className="text-oxido">reprobada con {redondearNota(n).toFixed(1)}</span>
                   )}

@@ -8,12 +8,12 @@ const CONFIG: Record<FuentePrerrequisito, { texto: string; clase: string; ayuda:
   },
   sia: {
     texto: 'SIA · editado por ti',
-    clase: 'bg-brote-2 text-brote',
+    clase: 'bg-brote-2 text-brote-txt',
     ayuda: 'Lo cambiaste en Ajustes: se asume que lo revisaste contra tu SIA.',
   },
   inferido: {
     texto: 'inferido',
-    clase: 'bg-sol-2 text-sol',
+    clase: 'bg-sol-2 text-sol-txt',
     ayuda: 'Asignatura agregada a mano: no está verificado.',
   },
 }

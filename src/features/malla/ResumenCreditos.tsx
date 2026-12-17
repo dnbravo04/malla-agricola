@@ -15,7 +15,7 @@ export function ResumenCreditos({
   const cr = creditosPorTipologia(todas, historial, plan)
 
   return (
-    <div className="mb-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mb-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:gap-x-6 lg:grid-cols-4">
       {(Object.keys(EXIGIDOS) as Componente[]).map((k) => {
         const ex = EXIGIDOS[k]
         const d = cr[k]
@@ -24,7 +24,7 @@ export function ResumenCreditos({
         const pp = Math.min(100 - pa - pc, (d.planeados / ex) * 100)
         return (
           <div key={k}>
-            <div className="flex justify-between text-sm">
+            <div className="flex flex-wrap justify-between gap-x-2 text-sm">
               <span>{COMP[k]}</span>
               <small className="text-tinta-2">
                 {d.aprobados}

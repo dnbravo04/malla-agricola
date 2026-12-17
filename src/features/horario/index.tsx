@@ -208,7 +208,7 @@ function FilaBloque({
             </option>
           ))}
         </select>
-        {bloque.d && bloque.fuenteD === 'inferido' && <span className="ml-1 text-[11px] text-sol">inferido</span>}
+        {bloque.d && bloque.fuenteD === 'inferido' && <span className="ml-1 text-[11px] text-sol-txt">inferido</span>}
       </td>
       <td className="py-1 pr-2">
         <input type="time" value={bloque.i} onChange={(e) => onCambiar({ i: e.target.value })} className="rounded border border-linea px-1.5 py-1" />
