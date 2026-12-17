@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BASE, EXIGIDOS } from './data'
 import {
+  alertaPapa,
   ancestros,
   aprobadoHastaPeriodo,
   autoPlan,
@@ -140,6 +141,19 @@ describe('regla 1 — intentos: el PAPA usa todos (art. 42), el promedio académ
   it('el cupo cuenta el intento reprobado aunque ya se haya aprobado', () => {
     const historial: Historial = { '1000004': registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })! }
     expect(creditosPendientesPorAprobar(BASE, historial)).toBe(180 - 4 + 4)
+  })
+})
+
+describe('aviso de PAPA bajo (art. 44)', () => {
+  it.each([
+    [3.5, 3.6, null],
+    [3.4, 3.2, 'advertencia'],
+    [3.1, null, 'advertencia'],
+    [3.1, 2.9, 'grave'],
+    [2.55, null, 'grave'],
+    [null, null, null],
+  ])('alertaPapa(%s, %s) === %s', (real, proy, esperado) => {
+    expect(alertaPapa(real, proy)).toBe(esperado)
   })
 })
 

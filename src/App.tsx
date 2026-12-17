@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AvisoPapa } from './components/AvisoPapa'
 import { CuentaHeader } from './components/CuentaHeader'
 import { Kpis } from './components/Kpis'
 import { MigrationBanner } from './components/MigrationBanner'
@@ -9,6 +10,7 @@ import {
   creditosAprobadosDelPlan,
   creditosDisponibles,
   creditosPendientesPorAprobar,
+  notasProyectadas,
   papa,
 } from './domain/logic'
 import { Ajustes } from './features/ajustes'
@@ -22,10 +24,11 @@ import { AuthProvider, useAuth } from './lib/AuthContext'
 import { AppStateProvider, useAppState } from './storage/AppStateContext'
 
 function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId) => void }) {
-  const { historial, catalogo, config } = useAppState()
+  const { historial, catalogo, config, semestre } = useAppState()
   const { usuario } = useAuth()
   const todas = catalogoCompleto(catalogo.valor.custom)
   const resultadoPapa = papa(todas, historial.valor)
+  const papaProyectado = papa(todas, historial.valor, notasProyectadas(todas, historial.valor, semestre.valor.evals)).papa
   const aprobados = creditosAprobadosDelPlan(todas, historial.valor)
   const enCurso = todas.filter((x) => historial.valor[x.c]?.e === 'curso').reduce((a, x) => a + x.cr, 0)
   const pendientesParaCupo = creditosPendientesPorAprobar(todas, historial.valor)
@@ -43,6 +46,10 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
           <CuentaHeader />
         </div>
       </header>
+
+      <div className="mt-3.5 empty:hidden">
+        <AvisoPapa real={resultadoPapa.papa} proyectado={papaProyectado} />
+      </div>
 
       {usuario && (
         <div className="mt-3.5">

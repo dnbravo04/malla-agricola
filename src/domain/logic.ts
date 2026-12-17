@@ -186,6 +186,20 @@ export function filasHistorial(catalogo: Asignatura[], historial: Historial): Fi
   )
 }
 
+export type AlertaPapa = 'grave' | 'advertencia' | null
+
+/**
+ * Art. 44 num. 3: un PAPA menor que 3.0 hace perder la calidad de
+ * estudiante. 'grave' si el real o el proyectado está por debajo de 3.0;
+ * 'advertencia' por debajo de 3.3 (margen para reaccionar).
+ */
+export function alertaPapa(real: number | null, proyectado: number | null): AlertaPapa {
+  const valores = [real, proyectado].filter((v) => v != null)
+  if (valores.some((v) => v < 3.0)) return 'grave'
+  if (valores.some((v) => v < 3.3)) return 'advertencia'
+  return null
+}
+
 // ---------- regla 4: dos contadores de créditos ----------
 
 /** Créditos aprobados que cuentan para los 180 del plan (nivelación NO cuenta). */

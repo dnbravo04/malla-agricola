@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { SnapshotPapa } from '../../domain/documentos'
+import { AvisoPapa } from '../../components/AvisoPapa'
 import { EstadoBadge } from '../../components/EstadoBadge'
 import {
   catalogoCompleto,
@@ -67,6 +68,7 @@ export function Notas() {
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
+        <AvisoPapa real={p.papa} proyectado={hayProyeccion ? pp.papa : null} />
         <div className="rounded-lg border border-linea bg-blanco p-3.5">
           <h2 className="text-base font-semibold">Promedios</h2>
           <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
