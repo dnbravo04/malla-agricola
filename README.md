@@ -71,7 +71,7 @@ usuarios/{uid}/datos/historial      → { est: Record<codigo, Registro>, actuali
 usuarios/{uid}/datos/semestre       → { evals, asist, horario, archivo?: { [periodo]: { [codigo]: … } }, actualizadoEn }
 usuarios/{uid}/datos/plan           → { plan, sim, snapshotsPapa, actualizadoEn }
 usuarios/{uid}/datos/catalogo       → { custom, pre, actualizadoEn }
-usuarios/{uid}/datos/respaldo       → { fecha, datos: { config, historial, semestre, plan, catalogo } } — antes de Borrar todo/Cargar/subir
+usuarios/{uid}/respaldos/{id}       → { fecha, datos: { config, historial, semestre, plan, catalogo } } — los últimos 5, antes de Borrar todo/Cargar/restaurar/subir
 usuarios/{uid}/fcmTokens/{token}    → { creadoEn } — un documento por dispositivo con notificaciones activadas
 ```
 

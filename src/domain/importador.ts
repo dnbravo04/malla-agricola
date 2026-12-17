@@ -120,6 +120,8 @@ export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
         cupo: comoNumero(raiz.cupo, 205),
         adic: comoNumero(raiz.adic, 0),
         disp: comoNumero(raiz.disp, 0),
+        ...(typeof raiz.ajusteCupo === 'number' ? { ajusteCupo: raiz.ajusteCupo } : {}),
+        ...(raiz.cupoCalibrado === true ? { cupoCalibrado: true } : {}),
       },
       historial: raiz.est as Historial,
       semestre: {

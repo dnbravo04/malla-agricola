@@ -79,3 +79,22 @@ Fuentes: Acuerdo 008 de 2008 del CSU (Estatuto Estudiantil, texto de legal.unal.
 **Asistencia.** El porcentaje lo fija el programa de cada asignatura (art. 22); 20% queda como valor por defecto. Pasarse deja la nota en 0.0 (art. 32).
 
 **Firestore.** `ignoreUndefinedProperties: true` (los campos opcionales pueden llegar como `undefined`), y si `setDoc` lanza al validar, el bloqueo de snapshots pendientes se libera igual.
+
+## Renegociación de decisiones
+
+Se revisaron las decisiones de las correcciones. Lo que se cambió y lo que se dejó:
+
+**Fuente de los prerrequisitos: tres estados.** `FuentePrerrequisito = 'norma' | 'sia' | 'inferido'`. El catálogo base es 'norma' (verificado contra el texto del Acuerdo 030, no contra el SIA); un override en Ajustes es 'sia'; lo agregado a mano es 'inferido'. Restaura la regla de CLAUDE.md de no hacer pasar algo por el SIA sin que lo sea: el caso de Cálculo diferencial (cursado sin aprobar Matemáticas básicas) mostró que la norma y el SIA pueden diferir. `EtiquetaFuente` muestra el estado en el detalle y en Ajustes.
+
+**Avisos de PAPA bajo.** El aviso fuerte (rojo) sale solo con el PAPA real por debajo de 3.0, que es el que cuenta (art. 44). El umbral de 3.3 y el PAPA proyectado dan un aviso suave y aparte (ámbar). El 3.3 es un margen de esta app, no de la norma, y el proyectado es solo una estimación con lo evaluado a medias.
+
+**Cupo como estimación.** El margen se rotula "(estimado)" y el aviso del art. 44 num. 4 es ámbar hasta que el usuario lo compare con su SIA y marque `cupoCalibrado`. `ajusteCupo` suma una diferencia manual al margen. Sigue sin verificarse si el SIA cuenta la nivelación para el adicional.
+
+**Escenario "¿y si repruebo todo lo de este semestre?".** `escenarioReprobarEnCurso` cierra todo lo en curso como reprobado con una nota elegida y compara PAPA real, PAPA al final del plan y margen de cupo contra el escenario base. Las repetidas se asumen aprobadas a `notaSup`; una de una sola oportunidad no se repite. No guarda nada.
+
+**Cinco respaldos con fecha.** `usuarios/{uid}/respaldos/{id}` (cubierto por las reglas `usuarios/{uid}/**`; sin cambios en las reglas) o IndexedDB como invitado. Se conservan los últimos 5; la poda es de mejor esfuerzo. No se guarda un respaldo de un estado vacío: varios "Borrar todo" seguidos desplazaban al último respaldo con datos. El documento único anterior (`datos/respaldo`) ya no se lee.
+
+**Se dejó como estaba:**
+- Una nivelación sin registro, o de una sola oportunidad ya reprobada, no bloquea lo que la pide, y no hay aviso aparte más que la etiqueta del prerrequisito.
+- Solo la definitiva se redondea (art. 30); las notas parciales se guardan tal cual.
+- Dos intentos de una misma asignatura en el mismo periodo se pisan: corregir una nota mal puesta es más común que tener dos intentos reales en un semestre.

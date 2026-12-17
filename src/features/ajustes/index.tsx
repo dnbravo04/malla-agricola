@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useDraftValue } from '../../components/useDraftValue'
+import { EtiquetaFuente } from '../../components/EtiquetaFuente'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
 import { CATALOGO_INICIAL, CONFIG_INICIAL, HISTORIAL_INICIAL, PLAN_INICIAL, SEMESTRE_INICIAL } from '../../domain/documentos'
@@ -11,7 +12,7 @@ import { useAuth } from '../../lib/AuthContext'
 import { useAppState } from '../../storage/AppStateContext'
 import { borrarDatosLocales } from '../../storage/idb'
 import type { DatosLocales } from '../../storage/migracion'
-import { guardarRespaldo, leerRespaldo } from '../../storage/respaldo'
+import { guardarRespaldo, listarRespaldos, type Respaldo } from '../../storage/respaldo'
 import { NotificacionesToggle } from './NotificacionesToggle'
 
 export function Ajustes() {
@@ -25,7 +26,10 @@ export function Ajustes() {
   const disp = useDraftValue(String(config.valor.disp), (v) => config.set((p) => ({ ...p, disp: Number(v) || 0 })))
   const metaPapa = useDraftValue(String(config.valor.metaPapa), (v) => config.set((p) => ({ ...p, metaPapa: Number(v) || 4.3 })))
 
-  const rc = resumenCupo(todas, historial.valor)
+  const rc = resumenCupo(todas, historial.valor, config.valor.ajusteCupo ?? 0)
+  const ajusteCupo = useDraftValue(String(config.valor.ajusteCupo ?? 0), (v) =>
+    config.set((p) => ({ ...p, ajusteCupo: Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0 })),
+  )
 
   const [nombre, setNombre] = useState('')
   const [codigo, setCodigo] = useState('')
@@ -122,22 +126,22 @@ export function Ajustes() {
     mostrarToast('Borrado. Hay un respaldo de lo anterior.')
   }
 
-  async function restaurarRespaldo() {
-    let respaldo
+  const [respaldos, setRespaldos] = useState<Respaldo[] | null>(null)
+
+  async function verRespaldos() {
     try {
-      respaldo = await leerRespaldo(uid)
+      setRespaldos(await listarRespaldos(uid))
     } catch {
-      mostrarToast('No se pudo leer el respaldo — revisa tu conexión')
-      return
+      mostrarToast('No se pudieron leer los respaldos — revisa tu conexión')
     }
-    if (!respaldo) {
-      mostrarToast('Todavía no hay ningún respaldo')
-      return
-    }
+  }
+
+  async function restaurarRespaldo(respaldo: Respaldo) {
     const fecha = new Date(respaldo.fecha).toLocaleString('es-CO')
-    if (!confirm(`¿Restaurar el respaldo del ${fecha}? Lo que tienes ahora pasa a ser el respaldo (puedes volver a cambiarlos).`)) return
+    if (!confirm(`¿Restaurar el respaldo del ${fecha}? Lo que tienes ahora se guarda como un respaldo nuevo.`)) return
     await guardarRespaldo(uid, estadoActual())
     reemplazarTodo(respaldo.datos)
+    setRespaldos(null)
     mostrarToast('Respaldo restaurado')
   }
 
@@ -190,6 +194,22 @@ export function Ajustes() {
           <Campo label="Disponibles según SIA (referencia)" draft={disp} />
           <Campo label="Meta de PAPA" draft={metaPapa} step={0.1} />
         </div>
+        <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-papel-2 p-2.5">
+          <Campo label="Ajuste al margen (créditos, puede ser negativo)" draft={ajusteCupo} />
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              checked={!!config.valor.cupoCalibrado}
+              onChange={(e) => config.set((p) => ({ ...p, cupoCalibrado: e.target.checked }))}
+            />
+            Ya lo comparé con mi SIA y coincide
+          </label>
+          <p className="basis-full text-xs text-tinta-2">
+            El margen es una estimación hasta que lo compares con el SIA (¿cuenta la nivelación para el adicional? ¿está
+            todo tu historial cargado?). Mientras no lo marques como calibrado, el aviso de cupo es ámbar, no rojo. Si
+            difiere, escribe aquí la diferencia para ajustarlo.
+          </p>
+        </div>
         <table className="mt-3 text-sm">
           <tbody>
             <tr>
@@ -213,8 +233,11 @@ export function Ajustes() {
               <td className="text-right">− {rc.porInscribir}</td>
             </tr>
             <tr className="border-t border-papel-2">
-              <td className="pr-4">Margen</td>
-              <td className={`text-right font-semibold ${rc.margen < 0 ? 'text-oxido' : ''}`}>{rc.margen}</td>
+              <td className="pr-4">Margen{config.valor.cupoCalibrado ? '' : ' (estimado)'}</td>
+              <td className={`text-right font-semibold ${rc.margen < 0 && config.valor.cupoCalibrado ? 'text-oxido' : ''}`}>
+                {rc.margen}
+                {rc.ajuste !== 0 && <span className="font-normal text-tinta-2"> (incluye ajuste de {rc.ajuste})</span>}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -321,13 +344,7 @@ export function Ajustes() {
             <label className="mb-0.5 block text-xs text-tinta-2">
               Prerrequisitos (códigos separados por coma; A|B = A o B; vacío = ninguno){' '}
               {codigoSeleccionado && (
-                <span className="text-sol">
-                  {codigoSeleccionado in catalogo.valor.pre
-                    ? '· editados por ti'
-                    : asignaturaSel && fuentePrerrequisitos(asignaturaSel, catalogo.valor.pre) === 'inferido'
-                      ? '· inferido'
-                      : '· según el Acuerdo 030 de 2016'}
-                </span>
+                asignaturaSel && <EtiquetaFuente fuente={fuentePrerrequisitos(asignaturaSel, catalogo.valor.pre)} />
               )}
             </label>
             <input value={preTexto} onChange={(e) => setPreTexto(e.target.value)} className="w-full rounded border border-linea px-2 py-1" />
@@ -361,18 +378,37 @@ export function Ajustes() {
           <button type="button" onClick={importarPrototipo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
             Cargar el JSON de abajo
           </button>
-          <button type="button" onClick={restaurarRespaldo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
-            Restaurar el respaldo anterior
+          <button type="button" onClick={verRespaldos} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+            Ver respaldos automáticos
           </button>
           <button type="button" onClick={borrarTodo} className="rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido">
             Borrar todo
           </button>
         </div>
+        {respaldos && (
+          <div className="mt-2 rounded-md bg-papel-2 p-2.5 text-sm">
+            {respaldos.length === 0 ? (
+              <p className="text-tinta-2">Todavía no hay respaldos: se crean solos antes de Borrar todo, Cargar o restaurar.</p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {respaldos.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-2">
+                    <span>{new Date(r.fecha).toLocaleString('es-CO')}</span>
+                    <span className="text-xs text-tinta-2">{Object.keys(r.datos.historial).length} asignaturas en el historial</span>
+                    <button type="button" onClick={() => restaurarRespaldo(r)} className="ml-auto rounded-md border border-tinta px-2.5 py-1 text-xs">
+                      Restaurar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <p className="mt-2 text-xs text-tinta-2">
           "Cargar" acepta tanto un respaldo de esta app como el JSON exportado del prototipo original — las fechas y
           días del prototipo quedan marcados como inferidos. Antes de "Cargar" y de "Borrar todo" se guarda
-          automáticamente un respaldo de lo que había ({usuario ? 'en tu cuenta' : 'en este dispositivo'}); "Restaurar"
-          lo intercambia con lo actual.
+          automáticamente un respaldo de lo que había ({usuario ? 'en tu cuenta' : 'en este dispositivo'}); se guardan los
+          últimos 5, y al restaurar uno, lo actual queda como respaldo nuevo.
         </p>
         <textarea
           value={json}

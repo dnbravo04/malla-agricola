@@ -20,6 +20,7 @@ import {
   descendientes,
   diasHasta,
   estadoAsignatura,
+  escenarioReprobarEnCurso,
   estaAprobada,
   minimoExacto,
   notaPropuesta,
@@ -147,10 +148,13 @@ describe('regla 1 — intentos: el PAPA usa todos (art. 42), el promedio académ
 describe('aviso de PAPA bajo (art. 44)', () => {
   it.each([
     [3.5, 3.6, null],
-    [3.4, 3.2, 'advertencia'],
+    [3.4, 3.2, null], // el proyectado solo avisa si baja de 3.0
+    [3.4, 2.9, 'advertencia'],
     [3.1, null, 'advertencia'],
-    [3.1, 2.9, 'grave'],
+    [3.1, 2.9, 'advertencia'],
+    [2.95, 3.8, 'grave'], // el real manda aunque el proyectado sea bueno
     [2.55, null, 'grave'],
+    [null, 2.5, 'advertencia'],
     [null, null, null],
   ])('alertaPapa(%s, %s) === %s', (real, proy, esperado) => {
     expect(alertaPapa(real, proy)).toBe(esperado)
@@ -412,7 +416,7 @@ describe('cerrar semestre', () => {
 describe('regla 10 — cupo de créditos (art. 11, 12, 16)', () => {
   it('sin nada cursado: cupo 196, margen 0', () => {
     const r = resumenCupo(BASE, {})
-    expect(r).toEqual({ cupo: 196, adicional: 0, consumidos: 0, porInscribir: 196, margen: 0 })
+    expect(r).toEqual({ cupo: 196, adicional: 0, consumidos: 0, porInscribir: 196, margen: 0, ajuste: 0 })
   })
 
   it('el adicional se gana a 2 por crédito aprobado, con tope de 80', () => {
@@ -437,6 +441,12 @@ describe('regla 10 — cupo de créditos (art. 11, 12, 16)', () => {
       '1000024': { e: 'aprobada', g: 3.5, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] },
     }
     expect(resumenCupo(BASE, historial).margen).toBe(6 - 3)
+  })
+
+  it('el ajuste manual se suma al margen (calibración con el SIA)', () => {
+    const h: Historial = { '1000024': reg('reprobada', 2.0) }
+    expect(resumenCupo(BASE, h).margen).toBe(-3)
+    expect(resumenCupo(BASE, h, 5)).toMatchObject({ margen: 2, ajuste: 5 })
   })
 
   it('una cancelada sin descuento (art. 16) no consume cupo', () => {
@@ -727,6 +737,43 @@ describe('papaFinal: PAPA proyectado al final del plan, y el escenario "¿y si p
   })
 })
 
+describe('escenario: ¿y si repruebo todo lo que estoy cursando?', () => {
+  const catalogo: Asignatura[] = [
+    { c: 'A', n: 'A', cr: 4, k: 'FO', s: 1, p: [] },
+    { c: 'B', n: 'B', cr: 3, k: 'FO', s: 1, p: [] },
+  ]
+
+  it('compara PAPA y margen de cupo y no muta el historial', () => {
+    const historial: Historial = { A: reg('aprobada', 4.0, { per: '2026-1S' }), B: reg('curso', null, { per: '2026-2S' }) }
+    const r = escenarioReprobarEnCurso(catalogo, historial, [], 4.0, { B: [ev(100, 4.0)] }, 2.0)
+    expect(r.codigos).toEqual(['B'])
+    expect(r.creditos).toBe(3)
+    expect(r.papaReal).toBe(4.0)
+    expect(r.papaRealSiReprueba).toBeCloseTo((4 * 4.0 + 3 * 2.0) / 7, 6)
+    // base: B con lo evaluado (4.0); si reprueba: B(2.0) + su repetición a notaSup (4.0)
+    expect(r.papaFinal).toBeCloseTo(4.0, 6)
+    expect(r.papaFinalSiReprueba).toBeCloseTo((4 * 4.0 + 3 * 2.0 + 3 * 4.0) / 10, 6)
+    expect(historial.B.e).toBe('curso')
+  })
+
+  it('reprobar lo que cursas te quita margen de cupo: hay que volver a inscribirlo', () => {
+    const r = escenarioReprobarEnCurso(BASE, { '1000004': reg('curso', null) }, [], 4.0, {}, 2.0)
+    expect(r.margenSiReprueba).toBe(r.margen - 4)
+  })
+
+  it('una de una sola oportunidad no se vuelve a inscribir (no quita margen)', () => {
+    const r = escenarioReprobarEnCurso(BASE, { '1000001': reg('curso', null) }, [], 4.0, {}, 2.0)
+    expect(r.margenSiReprueba).toBe(r.margen)
+  })
+
+  it('sin nada en curso no cambia nada', () => {
+    const r = escenarioReprobarEnCurso(catalogo, { A: reg('aprobada', 4.0) }, [], 4.0, {}, 2.0)
+    expect(r.codigos).toEqual([])
+    expect(r.papaRealSiReprueba).toBe(r.papaReal)
+    expect(r.margenSiReprueba).toBe(r.margen)
+  })
+})
+
 describe('puntosGraficaPapa', () => {
   const catalogo: Asignatura[] = [
     { c: 'A', n: 'A', cr: 4, k: 'FO', s: 1, p: [] },
@@ -772,21 +819,21 @@ describe('puntosGraficaPapa', () => {
   })
 })
 
-describe('prerrequisitos: catálogo del Acuerdo 030 confirmado, agregadas a mano inferidas, override confirmado', () => {
+describe('prerrequisitos: catálogo = norma (Acuerdo 030), agregadas a mano = inferido, override = SIA', () => {
   const asignatura: Asignatura = { c: 'X', n: 'X', cr: 3, k: 'FO', s: 1, p: ['A'] }
   const custom: Asignatura = { ...asignatura, c: 'Y', custom: true }
 
   it('sin override, usa el prerrequisito del catálogo', () => {
     expect(prerrequisitos(asignatura, {})).toEqual(['A'])
-    expect(fuentePrerrequisitos(asignatura, {})).toBe('confirmado')
+    expect(fuentePrerrequisitos(asignatura, {})).toBe('norma')
     expect(fuentePrerrequisitos(custom, {})).toBe('inferido')
   })
 
   it('con override del usuario, lo reemplaza y queda confirmado', () => {
     const overrides = { X: ['Z'], Y: [] }
     expect(prerrequisitos(asignatura, overrides)).toEqual(['Z'])
-    expect(fuentePrerrequisitos(asignatura, overrides)).toBe('confirmado')
-    expect(fuentePrerrequisitos(custom, overrides)).toBe('confirmado')
+    expect(fuentePrerrequisitos(asignatura, overrides)).toBe('sia')
+    expect(fuentePrerrequisitos(custom, overrides)).toBe('sia')
   })
 
   it("'A|B' se cumple con cualquiera de las dos", () => {

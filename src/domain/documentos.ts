@@ -14,6 +14,13 @@ export interface ConfigDoc {
   cupo: number
   adic: number
   disp: number
+  /**
+   * Diferencia (en créditos) entre el margen que calcula la app y el real,
+   * para calibrarlo contra el SIA. Opcional: 0 si no se ha tocado.
+   */
+  ajusteCupo?: number
+  /** El usuario ya comparó el margen con su SIA: solo entonces el aviso del art. 44 num. 4 es rojo. */
+  cupoCalibrado?: boolean
 }
 
 /** Lo que tenía una asignatura en Semestre en curso cuando se cerró el periodo. */

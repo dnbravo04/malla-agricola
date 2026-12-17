@@ -6,7 +6,7 @@ import type {
   Componente,
   EstadoAsignatura,
   Evaluacion,
-  Fuente,
+  FuentePrerrequisito,
   Historial,
   Intento,
   Registro,
@@ -59,13 +59,13 @@ export function codigosPrerrequisito(asignatura: Asignatura, overrides: Override
 }
 
 /**
- * Override del usuario en Ajustes: 'confirmado' (lo revisó contra su SIA).
- * Catálogo base: 'confirmado' (verificado contra el Acuerdo 030 de 2016).
+ * Override del usuario en Ajustes: 'sia' (se asume que lo revisó contra su SIA).
+ * Catálogo base: 'norma' (verificado contra el Acuerdo 030 de 2016, no contra el SIA).
  * Asignatura agregada a mano sin override: 'inferido'.
  */
-export function fuentePrerrequisitos(asignatura: Asignatura, overrides: OverridesPrerrequisitos): Fuente {
-  if (asignatura.c in overrides) return 'confirmado'
-  return asignatura.custom ? 'inferido' : 'confirmado'
+export function fuentePrerrequisitos(asignatura: Asignatura, overrides: OverridesPrerrequisitos): FuentePrerrequisito {
+  if (asignatura.c in overrides) return 'sia'
+  return asignatura.custom ? 'inferido' : 'norma'
 }
 
 /**
@@ -223,13 +223,15 @@ export type AlertaPapa = 'grave' | 'advertencia' | null
 
 /**
  * Art. 44 num. 3: un PAPA menor que 3.0 hace perder la calidad de
- * estudiante. 'grave' si el real o el proyectado está por debajo de 3.0;
- * 'advertencia' por debajo de 3.3 (margen para reaccionar).
+ * estudiante. 'grave' solo con el PAPA real por debajo de 3.0: es el que
+ * cuenta. 'advertencia' (aparte y más suave) si el real está bajo 3.3
+ * (margen que se fijó aquí, no sale de la norma) o si el proyectado, que
+ * es solo una estimación con lo evaluado a medias, queda bajo 3.0.
  */
 export function alertaPapa(real: number | null, proyectado: number | null): AlertaPapa {
-  const valores = [real, proyectado].filter((v) => v != null)
-  if (valores.some((v) => v < 3.0)) return 'grave'
-  if (valores.some((v) => v < 3.3)) return 'advertencia'
+  if (real != null && real < 3.0) return 'grave'
+  if (real != null && real < 3.3) return 'advertencia'
+  if (proyectado != null && proyectado < 3.0) return 'advertencia'
   return null
 }
 
@@ -468,8 +470,10 @@ export interface ResumenCupo {
   consumidos: number
   /** Créditos que aún falta inscribir para terminar (por componente, sin contar lo en curso). */
   porInscribir: number
-  /** cupo − consumidos − porInscribir. Negativo: no alcanza para inscribir lo pendiente (art. 44, num. 4). */
+  /** cupo − consumidos − porInscribir + ajuste. Negativo: no alcanza para inscribir lo pendiente (art. 44, num. 4). */
   margen: number
+  /** Ajuste manual que se sumó al margen (calibración contra el SIA). */
+  ajuste: number
 }
 
 /**
@@ -479,7 +483,7 @@ export interface ResumenCupo {
  * marcada `sinDescuento` (antes de terminar la 2.ª semana o autorizada).
  * El margen equivale a "adicional ganado − créditos perdidos".
  */
-export function resumenCupo(catalogo: Asignatura[], historial: Historial): ResumenCupo {
+export function resumenCupo(catalogo: Asignatura[], historial: Historial, ajuste = 0): ResumenCupo {
   const adicional = Math.min(80, 2 * creditosTotalesEstudiante(catalogo, historial))
   const cupo = 180 + adicional + EXIGIDOS.NIV
   let consumidos = 0
@@ -498,7 +502,7 @@ export function resumenCupo(catalogo: Asignatura[], historial: Historial): Resum
   for (const k of Object.keys(EXIGIDOS) as Componente[]) {
     porInscribir += Math.max(0, EXIGIDOS[k] - porTipo[k].aprobados - porTipo[k].enCurso - (cerradasSinRepetir[k] ?? 0))
   }
-  return { cupo, adicional, consumidos, porInscribir, margen: cupo - consumidos - porInscribir }
+  return { cupo, adicional, consumidos, porInscribir, margen: cupo - consumidos - porInscribir + ajuste, ajuste }
 }
 
 // ---------- regla 11: créditos por tipología ----------
@@ -926,6 +930,56 @@ export function papaFinal(
     creditos += cr
   }
   return creditos ? suma / creditos : null
+}
+
+export interface EscenarioSemestre {
+  /** Asignaturas en curso que el escenario reprueba. */
+  codigos: string[]
+  creditos: number
+  /** PAPA real hoy, y PAPA real si todo lo en curso se cierra con la nota del escenario. */
+  papaReal: number | null
+  papaRealSiReprueba: number | null
+  /** PAPA al final del plan: con lo evaluado hasta ahora (base) vs. repitiendo todo lo reprobado a `notaSup`. */
+  papaFinal: number | null
+  papaFinalSiReprueba: number | null
+  /** Margen de cupo hoy y si todo se reprueba (lo reprobado hay que volver a inscribirlo). */
+  margen: number
+  margenSiReprueba: number
+}
+
+/**
+ * "¿Y si repruebo todo lo que estoy cursando?": cierra cada asignatura en
+ * curso como reprobada con `notaReprobada` y compara PAPA y cupo contra el
+ * escenario base. No muta nada. Las repetidas se asumen aprobadas a `notaSup`
+ * al final del plan. Una de una sola oportunidad no se repite (no vuelve a
+ * ser pendiente por inscribir, ver `resumenCupo`).
+ */
+export function escenarioReprobarEnCurso(
+  catalogo: Asignatura[],
+  historial: Historial,
+  plan: SemestrePlan[],
+  notaSup: number,
+  evaluacionesPorCodigo: Record<string, Evaluacion[]>,
+  notaReprobada: number,
+  ajusteCupo = 0,
+): EscenarioSemestre {
+  const enCurso = catalogo.filter((x) => historial[x.c]?.e === 'curso')
+  const simulado: Historial = { ...historial }
+  for (const x of enCurso) {
+    simulado[x.c] = registrarIntento(historial[x.c], { e: 'reprobada', g: notaReprobada, per: historial[x.c].per })!
+  }
+  const codigos = enCurso.map((x) => x.c)
+  const repetibles = enCurso.filter((x) => !x.unicaVez).map((x) => x.c)
+  return {
+    codigos,
+    creditos: enCurso.reduce((a, x) => a + x.cr, 0),
+    papaReal: papa(catalogo, historial).papa,
+    papaRealSiReprueba: papa(catalogo, simulado).papa,
+    papaFinal: papaFinal(catalogo, historial, plan, notaSup, evaluacionesPorCodigo),
+    papaFinalSiReprueba: papaFinal(catalogo, simulado, plan, notaSup, {}, undefined, repetibles),
+    margen: resumenCupo(catalogo, historial, ajusteCupo).margen,
+    margenSiReprueba: resumenCupo(catalogo, simulado, ajusteCupo).margen,
+  }
 }
 
 export interface PuntoPapa {
