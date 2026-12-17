@@ -86,7 +86,10 @@ export interface Falta {
 export interface Asistencia {
   /** Sesiones totales del semestre. */
   tot: number
-  /** Tope de faltas permitido, como porcentaje de `tot` (institucional: 20; puede ser más estricto por asignatura). */
+  /**
+   * Tope de faltas permitido, como porcentaje de `tot`. Lo fija el programa de
+   * cada asignatura (Acuerdo 008, art. 22); 20 es solo el valor por defecto.
+   */
   lim: number
   /** Faltas registradas, cada una con su fecha. El conteo es `faltas.length`. */
   faltas: Falta[]

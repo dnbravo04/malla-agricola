@@ -380,12 +380,12 @@ export function notasProyectadas(
 
 // ---------- regla 9: asistencia ----------
 
-/** Faltas máximas permitidas antes de perder la asignatura (regla 9). */
+/** Faltas máximas permitidas antes de perder la asignatura (regla 9). El % lo fija el programa de la asignatura (art. 22). */
 export function faltasMaximas(sesionesTotales: number, topePorcentaje: number): number {
   return Math.floor((sesionesTotales * topePorcentaje) / 100)
 }
 
-/** Perder por inasistencia implica nota final 0.0 sin importar las notas (regla 9). */
+/** Perder por inasistencia implica nota final 0.0 sin importar las notas (regla 9, art. 32). */
 export function perdidoPorFaltas(faltasUsadas: number, faltasMax: number): boolean {
   return faltasUsadas > faltasMax
 }
