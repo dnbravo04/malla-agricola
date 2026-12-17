@@ -5,30 +5,107 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.mallaagricola.domain.CierreAsignatura
 import app.mallaagricola.domain.ConfigDoc
-import app.mallaagricola.domain.Evaluacion
 import app.mallaagricola.domain.EstadoApp
+import app.mallaagricola.domain.Evaluacion
 import app.mallaagricola.domain.Intento
+import app.mallaagricola.domain.Seccion
 import app.mallaagricola.domain.cerrarSemestre
+import app.mallaagricola.domain.con
 import app.mallaagricola.domain.registrarIntento
+import app.mallaagricola.domain.vacio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Estado de toda la app y las acciones que lo cambian. Cada cambio se guarda en disco. */
+/** Dónde están los datos que se ven ahora. */
+enum class Origen { INVITADO, CARGANDO_NUBE, NUBE }
+
+/**
+ * Estado de toda la app y las acciones que lo cambian. Sin sesión (invitado) todo vive en archivos del
+ * teléfono; con sesión, en Firestore (los mismos documentos que la web). Las pantallas no lo saben:
+ * solo ven `estado`.
+ */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val almacen = Almacen(File(app.filesDir, "datos"))
-    private val _estado = MutableStateFlow(almacen.leer())
-    val estado: StateFlow<EstadoApp> = _estado.asStateFlow()
+    val sesion = Sesion()
+
+    private val local = MutableStateFlow(almacen.leer())
+    private val nubeEstado = MutableStateFlow(EstadoApp())
+    private val recibidas = MutableStateFlow(emptySet<Seccion>())
+    private var nube: Nube? = null
+
+    val usuario: StateFlow<Usuario?> = MutableStateFlow(sesion.actual).also { flujo ->
+        viewModelScope.launch { sesion.usuario.collect { flujo.value = it } }
+    }.asStateFlow()
+
+    private val _mensaje = MutableStateFlow<String?>(null)
+    /** Un aviso para mostrar una vez (errores de red, de inicio de sesión…). */
+    val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
+    fun mensajeVisto() { _mensaje.value = null }
+    fun avisar(texto: String) { _mensaje.value = texto }
+
+    val origen: StateFlow<Origen> = combine(usuario, recibidas) { u, r ->
+        when {
+            u == null -> Origen.INVITADO
+            r.size < Seccion.entries.size -> Origen.CARGANDO_NUBE
+            else -> Origen.NUBE
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, if (sesion.actual == null) Origen.INVITADO else Origen.CARGANDO_NUBE)
+
+    val estado: StateFlow<EstadoApp> = combine(usuario, local, nubeEstado) { u, l, n -> if (u == null) l else n }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, if (sesion.actual == null) local.value else EstadoApp())
+
+    /** Lo que guardó este teléfono como invitado: sigue ahí aunque se haya iniciado sesión. */
+    val datosDeInvitado: StateFlow<EstadoApp> = local.asStateFlow()
+
+    init {
+        // Al entrar o salir una cuenta, se cambia de almacenamiento: se escucha su Firestore, o se vuelve a los archivos.
+        viewModelScope.launch {
+            usuario.map { it?.uid }.distinctUntilChanged().collect { uid ->
+                nube?.dejarDeEscuchar()
+                nube = null
+                nubeEstado.value = EstadoApp()
+                recibidas.value = emptySet()
+                if (uid != null) {
+                    val n = Nube(uid)
+                    nube = n
+                    n.escuchar(
+                        alRecibir = { seccion, datos ->
+                            nubeEstado.value = nubeEstado.value.con(seccion, datos)
+                            recibidas.value = recibidas.value + seccion
+                        },
+                        alFallar = { avisar("No se pudo leer tu cuenta: ${it.message ?: "error de red"}") },
+                    )
+                }
+            }
+        }
+    }
 
     private fun actualizar(cambio: (EstadoApp) -> EstadoApp) {
-        val antes = _estado.value
-        val despues = cambio(antes)
-        if (despues == antes) return
-        _estado.value = despues
-        viewModelScope.launch(Dispatchers.IO) { almacen.guardar(antes, despues) }
+        val n = nube
+        if (n != null) {
+            // Con sesión no se edita hasta que llegó todo de la nube: escribir encima de datos a medio cargar los pisaría.
+            if (origen.value != Origen.NUBE) return
+            val antes = nubeEstado.value
+            val despues = cambio(antes)
+            if (despues == antes) return
+            nubeEstado.value = despues
+            n.guardar(antes, despues)
+        } else {
+            val antes = local.value
+            val despues = cambio(antes)
+            if (despues == antes) return
+            local.value = despues
+            viewModelScope.launch(Dispatchers.IO) { almacen.guardar(antes, despues) }
+        }
     }
 
     /** `intento == null` = "sin cursar" (ver `registrarIntento`). */
@@ -47,4 +124,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun configurar(cambio: (ConfigDoc) -> ConfigDoc) = actualizar { e -> e.copy(config = cambio(e.config)) }
+
+    /**
+     * Sube lo del teléfono (invitado) a la cuenta. Antes guarda como respaldo lo que haya en la nube, si
+     * había algo (nunca se sobrescribe sin copia, como en la web). `confirmado` lo decide la pantalla.
+     */
+    fun subirDatosDeInvitado() {
+        val n = nube ?: return
+        val locales = local.value
+        if (locales.vacio()) return
+        viewModelScope.launch {
+            runCatching {
+                val enNube = n.leerTodo()
+                if (!enNube.vacio()) n.guardarRespaldo(enNube)
+                n.reemplazarTodo(locales)
+            }.onSuccess { avisar("Datos del teléfono subidos a tu cuenta") }
+                .onFailure { avisar("No se pudieron subir los datos: ${it.message ?: "error de red"}") }
+        }
+    }
+
+    suspend fun nubeTieneHistorial(): Boolean = runCatching { nube?.tieneHistorial() ?: false }.getOrDefault(false)
+
+    fun cerrarSesion() = sesion.cerrar()
 }

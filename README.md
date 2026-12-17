@@ -32,7 +32,9 @@ Para instalarlo en el teléfono: copiar el APK y abrirlo (permitir "instalar app
 
 El catálogo de la malla (`Data.kt`) se **genera** desde `src/domain/data.ts`, no se edita a mano: `node --experimental-strip-types --no-warnings scripts/generar_data_kt.mjs "$(pwd -W)/src/domain/data.ts" android/domain/src/main/kotlin/app/mallaagricola/domain/Data.kt`. Si cambia una regla de `logic.ts`, se cambia también en `Logic.kt`, con su prueba.
 
-Primera versión: modo invitado (los datos viven en el teléfono) y las pantallas Malla, Semestre en curso, Notas y Ajustes. Faltan: sesión con Google y sincronización con Firestore, notificaciones, Planeador, Horario y fechas, y Optativas.
+Pantallas: Malla, Semestre en curso, Notas y Ajustes. Sin sesión los datos viven en el teléfono; con la cuenta de Google se sincronizan con la web (mismos documentos de Firestore). Faltan: respaldos en pantalla, notificaciones, Planeador, Horario y fechas, y Optativas.
+
+Para compilar hace falta `android/app/google-services.json` (no se sube al repo): `firebase apps:sdkconfig ANDROID <appId> --project malla-agricola --out android/app/google-services.json`. El inicio de sesión con Google solo funciona con APK firmados con una llave cuyo SHA-1 esté registrado en la app de Firebase (`firebase apps:android:sha:create`); hoy está el de la llave de depuración de este equipo.
 
 ## Estado del proyecto
 
