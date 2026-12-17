@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
 import {
@@ -27,6 +27,88 @@ const TEXTO_ESTADO: Record<EstadoAsignatura, string> = {
   bloqueada: 'Bloqueada: te falta aprobar lo de abajo.',
 }
 
+interface ValoresFormulario {
+  estadoSel: '' | EstadoEditable
+  notaTexto: string
+  periodo: string
+  validacion: boolean
+}
+
+// Firma por valor del registro: si cambia (otra pestaña, Firestore, Cerrar semestre) el
+// formulario se vuelve a montar con los datos nuevos; si llega un snapshot idéntico, no.
+function firmaRegistro(r: Registro | undefined): string {
+  return r ? [r.e, r.g, r.per, r.val ? 1 : 0].join('|') : '-'
+}
+
+function FormularioRegistro({
+  registro,
+  botones,
+  onGuardar,
+}: {
+  registro: Registro | undefined
+  botones: ReactNode
+  onGuardar: (v: ValoresFormulario) => void
+}) {
+  const [estadoSel, setEstadoSel] = useState<'' | EstadoEditable>(registro?.e ?? '')
+  const [validacion, setValidacion] = useState(!!registro?.val)
+  const [periodo, setPeriodo] = useState(registro?.per ?? '')
+  const [notaTexto, setNotaTexto] = useState(registro?.g != null ? String(registro.g) : '')
+
+  return (
+    <div className="grid flex-none grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-2 text-sm lg:w-[320px]">
+      <label htmlFor="d-estado">Estado</label>
+      <select
+        id="d-estado"
+        value={estadoSel}
+        onChange={(e) => setEstadoSel(e.target.value as '' | EstadoEditable)}
+        className="rounded border border-linea bg-white px-1.5 py-1"
+      >
+        <option value="">Sin cursar</option>
+        <option value="curso">En curso</option>
+        <option value="aprobada">Aprobada</option>
+        <option value="reprobada">Reprobada</option>
+        <option value="cancelada">Cancelada</option>
+      </select>
+
+      <label htmlFor="d-nota">Nota final</label>
+      <input
+        id="d-nota"
+        type="number"
+        step={0.1}
+        min={0}
+        max={5}
+        placeholder="0.0 – 5.0"
+        value={notaTexto}
+        onChange={(e) => setNotaTexto(e.target.value)}
+        className="rounded border border-linea px-1.5 py-1"
+      />
+
+      <label htmlFor="d-periodo">Periodo</label>
+      <input
+        id="d-periodo"
+        placeholder="2026-2S"
+        value={periodo}
+        onChange={(e) => setPeriodo(e.target.value)}
+        className="rounded border border-linea px-1.5 py-1"
+      />
+
+      <label htmlFor="d-val">Validación (sin nota)</label>
+      <input id="d-val" type="checkbox" checked={validacion} onChange={(e) => setValidacion(e.target.checked)} className="w-auto justify-self-start" />
+
+      <div className="col-span-2 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => onGuardar({ estadoSel, notaTexto, periodo, validacion })}
+          className="rounded-md border border-tinta bg-tinta px-3 py-1.5 text-papel"
+        >
+          Guardar
+        </button>
+        {botones}
+      </div>
+    </div>
+  )
+}
+
 export function Detalle({ codigo }: { codigo: string }) {
   const { historial, plan, catalogo } = useAppState()
   const mostrarToast = useToast()
@@ -36,11 +118,6 @@ export function Detalle({ codigo }: { codigo: string }) {
   const registro = historial.valor[codigo]
   const estado = x ? estadoAsignatura(x, historial.valor, todas, overrides) : 'bloqueada'
 
-  const [estadoSel, setEstadoSel] = useState<'' | EstadoEditable>(registro?.e ?? '')
-  const [validacion, setValidacion] = useState(!!registro?.val)
-  const [periodo, setPeriodo] = useState(registro?.per ?? '')
-  const [notaTexto, setNotaTexto] = useState(registro?.g != null ? String(registro.g) : '')
-
   if (!x) return null
 
   const reqs = prerrequisitos(x, overrides)
@@ -49,7 +126,7 @@ export function Detalle({ codigo }: { codigo: string }) {
   const prof = profundidad(codigo, todas, overrides)
   const indicePlan = plan.valor.plan.findIndex((s) => s.c.includes(codigo))
 
-  function guardar() {
+  function guardar({ estadoSel, notaTexto, periodo, validacion }: ValoresFormulario) {
     if (!estadoSel) {
       historial.set((prev) => {
         const copia = { ...prev }
@@ -161,62 +238,25 @@ export function Detalle({ codigo }: { codigo: string }) {
         )}
       </div>
 
-      <div className="grid flex-none grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-2 text-sm lg:w-[320px]">
-        <label htmlFor="d-estado">Estado</label>
-        <select
-          id="d-estado"
-          value={estadoSel}
-          onChange={(e) => setEstadoSel(e.target.value as '' | EstadoEditable)}
-          className="rounded border border-linea bg-white px-1.5 py-1"
-        >
-          <option value="">Sin cursar</option>
-          <option value="curso">En curso</option>
-          <option value="aprobada">Aprobada</option>
-          <option value="reprobada">Reprobada</option>
-          <option value="cancelada">Cancelada</option>
-        </select>
-
-        <label htmlFor="d-nota">Nota final</label>
-        <input
-          id="d-nota"
-          type="number"
-          step={0.1}
-          min={0}
-          max={5}
-          placeholder="0.0 – 5.0"
-          value={notaTexto}
-          onChange={(e) => setNotaTexto(e.target.value)}
-          className="rounded border border-linea px-1.5 py-1"
-        />
-
-        <label htmlFor="d-periodo">Periodo</label>
-        <input
-          id="d-periodo"
-          placeholder="2026-2S"
-          value={periodo}
-          onChange={(e) => setPeriodo(e.target.value)}
-          className="rounded border border-linea px-1.5 py-1"
-        />
-
-        <label htmlFor="d-val">Validación (sin nota)</label>
-        <input id="d-val" type="checkbox" checked={validacion} onChange={(e) => setValidacion(e.target.checked)} className="w-auto justify-self-start" />
-
-        <div className="col-span-2 flex flex-wrap gap-1.5">
-          <button type="button" onClick={guardar} className="rounded-md border border-tinta bg-tinta px-3 py-1.5 text-papel">
-            Guardar
-          </button>
-          {!registro && x.s > 0 && (
-            <button type="button" onClick={alternarPlan} className="rounded-md border border-tinta px-3 py-1.5">
-              {indicePlan >= 0 ? 'Quitar del plan' : 'Meter al plan'}
-            </button>
-          )}
-          {x.custom && (
-            <button type="button" onClick={eliminarCustom} className="rounded-md border border-oxido px-3 py-1.5 text-oxido">
-              Eliminar
-            </button>
-          )}
-        </div>
-      </div>
+      <FormularioRegistro
+        key={`${codigo}|${firmaRegistro(registro)}`}
+        registro={registro}
+        botones={
+          <>
+            {!registro && x.s > 0 && (
+              <button type="button" onClick={alternarPlan} className="rounded-md border border-tinta px-3 py-1.5">
+                {indicePlan >= 0 ? 'Quitar del plan' : 'Meter al plan'}
+              </button>
+            )}
+            {x.custom && (
+              <button type="button" onClick={eliminarCustom} className="rounded-md border border-oxido px-3 py-1.5 text-oxido">
+                Eliminar
+              </button>
+            )}
+          </>
+        }
+        onGuardar={guardar}
+      />
     </div>
   )
 }

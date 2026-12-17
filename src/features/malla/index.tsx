@@ -221,7 +221,7 @@ export function Malla() {
       </div>
 
       <DetailPanel abierto={abierto != null} onCerrar={() => setAbierto(null)}>
-        {abierto && <Detalle codigo={abierto} />}
+        {abierto && <Detalle key={abierto} codigo={abierto} />}
       </DetailPanel>
     </section>
   )
