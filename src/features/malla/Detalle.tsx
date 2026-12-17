@@ -12,7 +12,7 @@ import {
   porCodigo,
   prerrequisitos,
   estaAprobada,
-  nivelacionNoAsignada,
+  nivelacionNoExigible,
   periodoMasReciente,
   profundidad,
   redondearNota,
@@ -212,7 +212,7 @@ export function Detalle({ codigo }: { codigo: string }) {
     if (ee === 'cancelada' && sinDescuento) nuevo.sinDescuento = true
     historial.set((prev) => ({ ...prev, [codigo]: registrarIntento(prev[codigo], nuevo)! }))
     // Solo sale del plan si ya no hay que cursarla; una reprobada o cancelada se queda para repetirla.
-    if (!sePuedePlanear(nuevo)) {
+    if (!sePuedePlanear(nuevo, x)) {
       plan.set((prev) => ({ ...prev, plan: prev.plan.map((s) => ({ ...s, c: s.c.filter((c) => c !== codigo) })) }))
     }
     mostrarToast('Guardado')
@@ -282,9 +282,9 @@ export function Detalle({ codigo }: { codigo: string }) {
                     const y = porCodigo(todas, p)
                     const e = historial.valor[p]?.e
                     const enPlan = plan.valor.plan.some((s) => s.c.includes(p))
-                    const noAsignada = nivelacionNoAsignada(p, todas, historial.valor)
-                    const color = e === 'aprobada' || noAsignada ? 'text-brote' : e === 'curso' ? 'text-sol' : e === 'reprobada' ? 'text-oxido' : enPlan ? 'text-plan' : 'text-piedra'
-                    const etiqueta = e === 'aprobada' ? 'aprobada' : e === 'curso' ? 'en curso' : e === 'reprobada' ? 'reprobada' : enPlan ? 'planeada' : noAsignada ? 'no te la asignaron' : 'pendiente'
+                    const noExigible = nivelacionNoExigible(p, todas, historial.valor)
+                    const color = e === 'aprobada' || noExigible ? 'text-brote' : e === 'curso' ? 'text-sol' : e === 'reprobada' ? 'text-oxido' : enPlan ? 'text-plan' : 'text-piedra'
+                    const etiqueta = noExigible ? (e ? 'una sola oportunidad: no se exige' : 'no te la asignaron') : e === 'aprobada' ? 'aprobada' : e === 'curso' ? 'en curso' : e === 'reprobada' ? 'reprobada' : enPlan ? 'planeada' : 'pendiente'
                     return (
                       <span key={p} className={color}>
                         {i > 0 && <span className="text-tinta-2"> o </span>}● {y ? y.n : p}{' '}
@@ -337,7 +337,7 @@ export function Detalle({ codigo }: { codigo: string }) {
         periodoSiguiente={siguientePeriodoDesdeHistorial(historial.valor)}
         botones={
           <>
-            {sePuedePlanear(registro) && (registro || x.s > 0) && (
+            {sePuedePlanear(registro, x) && (registro || x.s > 0) && (
               <button type="button" onClick={alternarPlan} className="rounded-md border border-tinta px-3 py-1.5">
                 {indicePlan >= 0 ? 'Quitar del plan' : 'Meter al plan'}
               </button>

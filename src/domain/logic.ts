@@ -36,12 +36,16 @@ export function alternativas(requisito: string): string[] {
 }
 
 /**
- * Una asignatura de nivelación solo es prerrequisito si se la asignaron a
- * uno (tiene registro en el historial). Sin registro, no se exige: quien
- * pasó el examen de admisión no la ve nunca.
+ * Una asignatura de nivelación no se exige como prerrequisito si no se la
+ * asignaron a uno (sin registro: quien pasó el examen de admisión no la ve
+ * nunca) o si es de una sola oportunidad y ya se reprobó (no hay cómo
+ * volver a cursarla; Cálculo diferencial se puede inscribir igual).
  */
-export function nivelacionNoAsignada(codigo: string, catalogo: Asignatura[], historial: Historial): boolean {
-  return !historial[codigo] && porCodigo(catalogo, codigo)?.k === 'NIV'
+export function nivelacionNoExigible(codigo: string, catalogo: Asignatura[], historial: Historial): boolean {
+  const x = porCodigo(catalogo, codigo)
+  if (x?.k !== 'NIV') return false
+  const r = historial[codigo]
+  return !r || (!!x.unicaVez && r.e === 'reprobada')
 }
 
 /** Cada requisito se cumple si al menos una de sus alternativas está aprobada (o asumida aprobada). */
@@ -66,9 +70,11 @@ export function fuentePrerrequisitos(asignatura: Asignatura, overrides: Override
 
 /**
  * Se puede meter al plan: nunca cursada, o con el último intento reprobado o
- * cancelado (hay que repetirla). Aprobadas y en curso no.
+ * cancelado (hay que repetirla). Aprobadas y en curso no, ni una de una
+ * sola oportunidad (`unicaVez`) que ya se cursó.
  */
-export function sePuedePlanear(registro: Registro | undefined): boolean {
+export function sePuedePlanear(registro: Registro | undefined, asignatura?: Asignatura): boolean {
+  if (registro && asignatura?.unicaVez) return false
   return !registro || registro.e === 'reprobada' || registro.e === 'cancelada'
 }
 
@@ -281,7 +287,7 @@ export function estadoAsignatura(
   }
   const cumpleTodos = cumpleRequisitos(
     prerrequisitos(asignatura, overrides),
-    (p) => historial[p]?.e === 'aprobada' || nivelacionNoAsignada(p, catalogo, historial),
+    (p) => historial[p]?.e === 'aprobada' || nivelacionNoExigible(p, catalogo, historial),
   )
   return cumpleTodos ? 'disponible' : 'bloqueada'
 }
@@ -483,9 +489,14 @@ export function resumenCupo(catalogo: Asignatura[], historial: Historial): Resum
     }
   }
   const porTipo = creditosPorTipologia(catalogo, historial, [])
+  // Una de una sola oportunidad ya reprobada no se vuelve a inscribir: deja de estar pendiente.
+  const cerradasSinRepetir = {} as Record<Componente, number>
+  for (const x of catalogo) {
+    if (x.unicaVez && historial[x.c]?.e === 'reprobada') cerradasSinRepetir[x.k] = (cerradasSinRepetir[x.k] ?? 0) + x.cr
+  }
   let porInscribir = 0
   for (const k of Object.keys(EXIGIDOS) as Componente[]) {
-    porInscribir += Math.max(0, EXIGIDOS[k] - porTipo[k].aprobados - porTipo[k].enCurso)
+    porInscribir += Math.max(0, EXIGIDOS[k] - porTipo[k].aprobados - porTipo[k].enCurso - (cerradasSinRepetir[k] ?? 0))
   }
   return { cupo, adicional, consumidos, porInscribir, margen: cupo - consumidos - porInscribir }
 }
@@ -522,7 +533,7 @@ export function creditosPorTipologia(
         continue
       }
       const x = porCodigo(catalogo, codigo)
-      if (x && sePuedePlanear(historial[codigo])) resultado[x.k].planeados += x.cr
+      if (x && sePuedePlanear(historial[codigo], x)) resultado[x.k].planeados += x.cr
     }
   }
   return resultado
@@ -597,7 +608,7 @@ interface ContextoPeriodo {
 /** Lo asumido al llegar al periodo `indice`: se calcula una vez por periodo, no por asignatura. */
 function contextoPeriodo(catalogo: Asignatura[], historial: Historial, plan: SemestrePlan[], indice: number): ContextoPeriodo {
   const aprobado = aprobadoHastaPeriodo(plan, historial, indice)
-  for (const x of catalogo) if (nivelacionNoAsignada(x.c, catalogo, historial)) aprobado.add(x.c)
+  for (const x of catalogo) if (nivelacionNoExigible(x.c, catalogo, historial)) aprobado.add(x.c)
   return {
     aprobado,
     creditos: creditosAsumidosHastaPeriodo(catalogo, historial, plan, indice),
@@ -796,7 +807,7 @@ export function candidatasParaPeriodo(
   const ctx = contextoPeriodo(catalogo, historial, plan, indice)
   return catalogo.filter(
     (x) =>
-      (historial[x.c] ? sePuedePlanear(historial[x.c]) : x.s > 0) &&
+      (historial[x.c] ? sePuedePlanear(historial[x.c], x) : x.s > 0) &&
       !yaPlaneado.has(x.c) &&
       cumpleEnContexto(x, ctx, overrides),
   )

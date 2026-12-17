@@ -31,6 +31,12 @@ export interface Asignatura {
   minCr?: number
   /** Créditos disciplinares aprobados (DO + DOpt + TG) para poder inscribirla (Electrotecnia, Taller, Trabajo de grado). */
   minCrDisciplinar?: number
+  /**
+   * Se cursa una sola vez: si se reprueba, la nota queda (cuenta en el PAPA y
+   * en el cupo), no se vuelve a planear y no bloquea lo que la tiene de
+   * prerrequisito (Matemáticas básicas).
+   */
+  unicaVez?: boolean
   /** Nota aclaratoria para el usuario (p. ej. umbral estimado, única oportunidad). */
   nota?: string
   /** Es una plantilla de optativa (el detalle real de opciones vive en OPTATIVAS). */

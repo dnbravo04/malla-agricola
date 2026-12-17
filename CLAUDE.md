@@ -13,7 +13,7 @@ Filosofía: poco código que se entienda, no arquitectura elegante. Si dudas ent
 5. Aprobado = definitiva **≥ 3.0 redondeada** a una décima (art. 30: la centésima ≥ 5 sube, `redondearNota`); 2.95 exacto ya aprueba.
 6. Proyección de una asignatura en curso: promedio de lo evaluado, y nota necesaria para cerrar en un objetivo (3.0 o la meta de PAPA). La nota necesaria apunta a la definitiva redondeada (`minimoExacto`). Si da > 5.0 ya no alcanza; si da ≤ 0 ya está asegurado.
 7. Los pesos de las evaluaciones deberían sumar 100; si no, se **advierte, no se bloquea**.
-8. Estado de una asignatura: la del historial si hay registro (`aprobada`/`reprobada`/`curso`/`cancelada`); si no, `disponible` si cumple prerrequisitos ('A|B' = A o B; una nivelación sin registro no se exige) y el mínimo de créditos si aplica (`minCr` del plan, `minCrDisciplinar` DO+DOpt+TG), si no `bloqueada`.
+8. Estado de una asignatura: la del historial si hay registro (`aprobada`/`reprobada`/`curso`/`cancelada`); si no, `disponible` si cumple prerrequisitos ('A|B' = A o B; una nivelación sin registro, o de una sola oportunidad ya reprobada, no se exige) y el mínimo de créditos si aplica (`minCr` del plan, `minCrDisciplinar` DO+DOpt+TG), si no `bloqueada`.
 9. Asistencia: faltas máximas = `floor(sesiones × tope% / 100)`. Pasarse implica nota final 0.0. El % lo fija el programa de cada asignatura (art. 22 y 32); 20% es solo el valor por defecto, editable.
 10. Cupo de créditos (`resumenCupo`, art. 11, 12, 16, 29): cupo = 180 + min(80, 2 × créditos aprobados) + 16 de nivelación. Consumen cupo todos los intentos inscritos (previos incluidos), salvo una cancelada `sinDescuento`. Margen = cupo − consumidos − lo que falta por inscribir; negativo = aviso del art. 44 num. 4.
 11. Créditos exigidos por tipología (`EXIGIDOS` en `data.ts`): FO 49, FOpt 10 (Física 4 + Herramientas 3 + Ciencias económicas 3), DO 76, DOpt 3 (Construcciones rurales), LE 36, TG 6 (total 180) + NIV 16 aparte.
@@ -26,7 +26,7 @@ Filosofía: poco código que se entienda, no arquitectura elegante. Si dudas ent
 - **Prerrequisitos**: los del catálogo base (`data.ts`, `Asignatura.p`) se verificaron contra el Acuerdo 030 de 2016 y son `'confirmado'` (la interfaz dice "Acuerdo 030", no "SIA"). Las asignaturas agregadas a mano son `'inferido'`. Un override en Ajustes es `'confirmado'` (`fuentePrerrequisitos` en `logic.ts`).
 - **Horario** (`BloqueHorario.fuenteD`) y **fechas de evaluación** (`Evaluacion.fuenteF`): mismo criterio, se resuelve en el Hito 1 cuando se construya la pantalla de horario/semestre.
 
-Por verificar contra el SIA real: Cálculo diferencial ← Matemáticas básicas (en los datos reales se cursó con Matemáticas básicas reprobada) y la base del adicional de cupo (si cuenta o no la nivelación). Ver DECISIONES.md, sección "Correcciones".
+Matemáticas básicas es de una sola oportunidad (`unicaVez`, confirmado por el estudiante): reprobada, no se repite ni bloquea Cálculo diferencial. Por verificar contra el SIA real: la base del adicional de cupo (si cuenta o no la nivelación). Ver DECISIONES.md, sección "Correcciones".
 
 ## Estructura
 

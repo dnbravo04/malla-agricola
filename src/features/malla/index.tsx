@@ -8,7 +8,7 @@ import {
   cumpleRequisitos,
   descendientes,
   estadoAsignatura,
-  nivelacionNoAsignada,
+  nivelacionNoExigible,
   prerrequisitos,
   resumenEvaluaciones,
   redondearNota,
@@ -62,9 +62,9 @@ export function Malla() {
     if (filtro === 'D') return x.k === 'DO' || x.k === 'DOpt' || x.k === 'TG'
     if (filtro === 'plan') return enPlan(x.c)
     if (filtro === 'proximo') {
-      if (!sePuedePlanear(historial.valor[x.c]) || (!historial.valor[x.c] && x.s === 0)) return false
+      if (!sePuedePlanear(historial.valor[x.c], x) || (!historial.valor[x.c] && x.s === 0)) return false
       const reqs = prerrequisitos(x, overrides)
-      const libre = (p: string) => nivelacionNoAsignada(p, todas, historial.valor)
+      const libre = (p: string) => nivelacionNoExigible(p, todas, historial.valor)
       const okAhoraOEnCurso = cumpleRequisitos(reqs, (p) => {
         const e = historial.valor[p]?.e
         return e === 'aprobada' || e === 'curso' || libre(p)
@@ -111,7 +111,7 @@ export function Malla() {
         etiqueta={etiquetaDe(x, estado)}
         atenuada={!pasaFiltro(x, estado)}
         resaltado={resaltadoDe(x.c)}
-        enPlan={enPlan(x.c) && sePuedePlanear(historial.valor[x.c])}
+        enPlan={enPlan(x.c) && sePuedePlanear(historial.valor[x.c], x)}
         onClick={() => setAbierto(abierto === x.c ? null : x.c)}
       />
     )
