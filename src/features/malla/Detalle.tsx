@@ -2,14 +2,17 @@ import { useState, type ReactNode } from 'react'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
 import {
+  alternativas,
   catalogoCompleto,
   creditosAprobadosDelPlan,
+  creditosDisciplinaresAprobados,
   descendientes,
   estadoAsignatura,
   fuentePrerrequisitos,
   porCodigo,
   prerrequisitos,
   estaAprobada,
+  nivelacionNoAsignada,
   periodoMasReciente,
   profundidad,
   redondearNota,
@@ -174,7 +177,7 @@ export function Detalle({ codigo }: { codigo: string }) {
   if (!x) return null
 
   const reqs = prerrequisitos(x, overrides)
-  const fuenteReqs = fuentePrerrequisitos(codigo, overrides)
+  const fuenteReqs = fuentePrerrequisitos(x, overrides)
   const desc = descendientes(codigo, todas, overrides)
   const prof = profundidad(codigo, todas, overrides)
   const indicePlan = plan.valor.plan.findIndex((s) => s.c.includes(codigo))
@@ -254,25 +257,33 @@ export function Detalle({ codigo }: { codigo: string }) {
           <div className="mt-2">
             <p className="text-xs text-tinta-2">
               Prerrequisitos{' '}
-              {fuenteReqs === 'inferido' && (
-                <span className="rounded bg-sol-2 px-1 py-0.5 text-[11px] text-sol" title="Reconstruido de la malla estándar, no del SIA">
+              {fuenteReqs === 'inferido' ? (
+                <span className="rounded bg-sol-2 px-1 py-0.5 text-[11px] text-sol" title="Agregada a mano: no verificada">
                   inferido
                 </span>
+              ) : (
+                <span className="text-[11px]">· {codigo in overrides ? 'editados por ti en Ajustes' : 'Acuerdo 030 de 2016'}</span>
               )}
             </p>
             <ul className="mt-1 flex flex-col gap-0.5 text-sm">
-              {reqs.map((p) => {
-                const y = porCodigo(todas, p)
-                const e = historial.valor[p]?.e
-                const enPlan = plan.valor.plan.some((s) => s.c.includes(p))
-                const color = e === 'aprobada' ? 'text-brote' : e === 'curso' ? 'text-sol' : e === 'reprobada' ? 'text-oxido' : enPlan ? 'text-plan' : 'text-piedra'
-                const etiqueta = e === 'aprobada' ? 'aprobada' : e === 'curso' ? 'en curso' : e === 'reprobada' ? 'reprobada' : enPlan ? 'planeada' : 'pendiente'
-                return (
-                  <li key={p} className={color}>
-                    ● {y ? y.n : p} <span className="rounded bg-papel-2 px-1 py-0.5 text-[11px] text-tinta-2">{etiqueta}</span>
-                  </li>
-                )
-              })}
+              {reqs.map((requisito) => (
+                <li key={requisito}>
+                  {alternativas(requisito).map((p, i) => {
+                    const y = porCodigo(todas, p)
+                    const e = historial.valor[p]?.e
+                    const enPlan = plan.valor.plan.some((s) => s.c.includes(p))
+                    const noAsignada = nivelacionNoAsignada(p, todas, historial.valor)
+                    const color = e === 'aprobada' || noAsignada ? 'text-brote' : e === 'curso' ? 'text-sol' : e === 'reprobada' ? 'text-oxido' : enPlan ? 'text-plan' : 'text-piedra'
+                    const etiqueta = e === 'aprobada' ? 'aprobada' : e === 'curso' ? 'en curso' : e === 'reprobada' ? 'reprobada' : enPlan ? 'planeada' : noAsignada ? 'no te la asignaron' : 'pendiente'
+                    return (
+                      <span key={p} className={color}>
+                        {i > 0 && <span className="text-tinta-2"> o </span>}● {y ? y.n : p}{' '}
+                        <span className="rounded bg-papel-2 px-1 py-0.5 text-[11px] text-tinta-2">{etiqueta}</span>
+                      </span>
+                    )
+                  })}
+                </li>
+              ))}
             </ul>
           </div>
         ) : (
@@ -281,7 +292,13 @@ export function Detalle({ codigo }: { codigo: string }) {
 
         {x.minCr != null && (
           <p className="mt-2 text-xs text-tinta-2">
-            Requiere ~{x.minCr} créditos aprobados (llevas {creditosAprobadosDelPlan(todas, historial.valor)}).
+            Requiere {x.minCr} créditos aprobados del plan (llevas {creditosAprobadosDelPlan(todas, historial.valor)}).
+          </p>
+        )}
+        {x.minCrDisciplinar != null && (
+          <p className="mt-2 text-xs text-tinta-2">
+            Requiere {x.minCrDisciplinar} créditos disciplinares aprobados (llevas{' '}
+            {creditosDisciplinaresAprobados(todas, historial.valor)}) — Acuerdo 030 de 2016.
           </p>
         )}
 

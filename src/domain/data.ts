@@ -13,11 +13,12 @@ export const COMP: Record<Componente, string> = {
 
 /**
  * Créditos exigidos por componente (regla 11). Nivelación no forma parte de
- * los 180 del plan. `DOpt` es 3, no 9: el PDF del Acuerdo 30 decía
- * "Disciplinar optativo: 9", pero el resumen de créditos real del SIA
- * (Historia académica > Resumen de créditos) confirma 3 — y solo con 3 la
- * suma de tipologías da los 180 totales que el propio SIA reporta
- * (49+10+76+3+36+6=180; con 9 daría 186). Se prioriza el SIA sobre el PDF.
+ * los 180 del plan. Acuerdo 030 de 2016: fundamentación 59 (49 obligatorios
+ * + 10 optativos: Física 4, Herramientas 3, Ciencias económicas 3),
+ * disciplinar 85 (76 obligatorios + 3 optativos de Construcciones rurales +
+ * 6 de trabajo de grado) y libre elección 36. 49+10+76+3+36+6 = 180, lo
+ * mismo que reporta el resumen de créditos del SIA. (La malla en PDF dice
+ * "disciplinar optativo 9" porque cuenta ahí el trabajo de grado.)
  */
 export const EXIGIDOS: Record<Componente, number> = {
   FO: 49,
@@ -30,61 +31,70 @@ export const EXIGIDOS: Record<Componente, number> = {
 }
 
 /**
- * Catálogo del plan de estudios. Todos los prerrequisitos (`p`) y umbrales
- * (`minCr`) son `fuente: 'inferido'` — ver la nota en `types.ts` y en
- * CLAUDE.md. No es una copia del SIA, es la estructura estándar del plan.
+ * Catálogo del plan de estudios (Acuerdo 030 de 2016 del Consejo de
+ * Facultad de Ingeniería). Prerrequisitos (`p`, todos de matrícula) y
+ * umbrales de créditos verificados contra el acuerdo; el semestre sugerido
+ * (`s`) y el orden dentro de cada semestre, contra la malla curricular 2021.
+ * En `p`, 'A|B' significa "A o B". Matemáticas básicas y Lecto-escritura
+ * (1000002, no incluida: no fue asignada) son la nivelación por examen de
+ * admisión; Inglés I–IV, la de idioma.
  */
 export const BASE: Asignatura[] = [
+  // I
   { c: '2016635', n: 'Introducción a la ingeniería agrícola', cr: 3, k: 'DO', s: 1, p: [] },
-  { c: '1000004', n: 'Cálculo diferencial', cr: 4, k: 'FO', s: 1, p: [] },
+  { c: '1000004', n: 'Cálculo diferencial', cr: 4, k: 'FO', s: 1, p: ['1000001'] },
   { c: '1000024', n: 'Principios de química', cr: 3, k: 'FO', s: 1, p: [] },
   { c: '1000009', n: 'Biología general', cr: 3, k: 'FO', s: 1, p: [] },
   { c: '2015711', n: 'Dibujo básico', cr: 3, k: 'FO', s: 1, p: [] },
+  // II
   { c: '1000003', n: 'Álgebra lineal', cr: 4, k: 'FO', s: 2, p: ['1000004'] },
   { c: '1000005', n: 'Cálculo integral', cr: 4, k: 'FO', s: 2, p: ['1000004'] },
   { c: '1000019', n: 'Fundamentos de mecánica', cr: 4, k: 'FO', s: 2, p: ['1000004'] },
-  { c: '2016632', n: 'Suelos agrícolas', cr: 3, k: 'DO', s: 2, p: ['1000024'] },
   { c: '2015734', n: 'Programación de computadores', cr: 3, k: 'FO', s: 2, p: [] },
-  { c: '1000006', n: 'Cálculo en varias variables', cr: 4, k: 'FO', s: 3, p: ['1000005'] },
-  { c: '1000013', n: 'Probabilidad y estadística fundamental', cr: 3, k: 'FO', s: 3, p: ['1000005'] },
-  { c: '2026134', n: 'Estática', cr: 3, k: 'DO', s: 3, p: ['1000019'] },
-  { c: '2015741', n: 'Termodinámica', cr: 3, k: 'DO', s: 3, p: ['1000005'] },
-  { c: '2015958', n: 'Geomática básica', cr: 4, k: 'DO', s: 3, p: ['2015711'] },
-  { c: '1000007', n: 'Ecuaciones diferenciales', cr: 4, k: 'FO', s: 4, p: ['1000006'] },
-  { c: 'OPT-FIS', n: 'Optativa de Física', cr: 4, k: 'FOpt', s: 4, p: ['1000019', '1000005'], opt: true },
-  { c: '2017538', n: 'Fisiología vegetal', cr: 4, k: 'FO', s: 4, p: ['1000009', '1000024'] },
-  { c: '2016631', n: 'Elementos de máquinas agrícolas', cr: 3, k: 'DO', s: 4, p: ['2026134'] },
-  { c: '2015703', n: 'Ingeniería económica', cr: 3, k: 'FO', s: 4, p: ['1000004'] },
-  { c: '2015966', n: 'Mecánica de fluidos', cr: 4, k: 'DO', s: 5, p: ['1000006', '2026134'] },
-  { c: '2015969', n: 'Mecánica de suelos', cr: 3, k: 'DO', s: 5, p: ['2016632', '2026134'] },
-  { c: '2015968', n: 'Mecánica de sólidos', cr: 4, k: 'DO', s: 5, p: ['2026134'] },
-  { c: '2016633', n: 'Fuentes de potencia en la agricultura', cr: 3, k: 'DO', s: 5, p: ['2015741', '2016631'] },
-  { c: 'OPT-HER', n: 'Optativa de herramientas informáticas', cr: 3, k: 'FOpt', s: 5, p: ['2015734', '1000007'], opt: true },
+  // III
+  { c: '1000006', n: 'Cálculo en varias variables', cr: 4, k: 'FO', s: 3, p: ['1000005', '1000003'] },
+  { c: '1000013', n: 'Probabilidad y estadística fundamental', cr: 3, k: 'FO', s: 3, p: ['1000004'] },
+  { c: '2026134', n: 'Estática', cr: 3, k: 'DO', s: 3, p: ['1000003', '1000019'] },
+  { c: '2015958', n: 'Geomática básica', cr: 4, k: 'DO', s: 3, p: ['2015711', '2016635'] },
+  // IV
+  { c: '1000007', n: 'Ecuaciones diferenciales', cr: 4, k: 'FO', s: 4, p: ['1000005', '1000003'] },
+  { c: '2017538', n: 'Fisiología vegetal', cr: 4, k: 'FO', s: 4, p: ['1000024'] },
+  { c: '2016632', n: 'Suelos agrícolas', cr: 3, k: 'DO', s: 4, p: ['1000024', '1000009'] },
+  { c: '2015703', n: 'Ingeniería económica', cr: 3, k: 'FO', s: 4, p: ['1000005'] },
+  // V
+  { c: '2015966', n: 'Mecánica de fluidos', cr: 4, k: 'DO', s: 5, p: ['1000006', '1000007', '2026134'] },
+  // Las dos opciones piden Fundamentos de mecánica más Cálculo integral (Electricidad) o Ecuaciones diferenciales
+  // (Oscilaciones); con Cálculo integral basta para la que se recomienda.
+  { c: 'OPT-FIS', n: 'Optativa de Física', cr: 4, k: 'FOpt', s: 5, p: ['1000019', '1000005'], opt: true },
+  { c: '2015968', n: 'Mecánica de sólidos', cr: 4, k: 'DO', s: 5, p: ['1000006', '2026134'] },
+  { c: '2015741', n: 'Termodinámica', cr: 3, k: 'DO', s: 5, p: ['1000004'] },
+  // POO pide Programación; las otras cuatro, Ecuaciones diferenciales.
+  { c: 'OPT-HER', n: 'Optativa de herramientas informáticas', cr: 3, k: 'FOpt', s: 5, p: ['2015734|1000007'], opt: true },
+  // VI
   { c: '2015961', n: 'Hidráulica básica', cr: 4, k: 'DO', s: 6, p: ['2015966'] },
-  { c: '2015978', n: 'Hidrología', cr: 3, k: 'DO', s: 6, p: ['2015966', '1000013'] },
+  { c: '2015969', n: 'Mecánica de suelos', cr: 3, k: 'DO', s: 6, p: ['2015968', '2016632'] },
   { c: '2015941', n: 'Análisis estructural básico', cr: 3, k: 'DO', s: 6, p: ['2015968'] },
-  { c: '2016636', n: 'Máquinas agrícolas', cr: 3, k: 'DO', s: 6, p: ['2016633'] },
-  { c: '2016643', n: 'Transferencia de calor y masa', cr: 3, k: 'DO', s: 6, p: ['2015741', '1000007'] },
-  { c: '2016634', n: 'Ingeniería de riegos', cr: 3, k: 'DO', s: 7, p: ['2015961', '2015969'] },
-  { c: '2016629', n: 'Drenaje de tierras agrícolas', cr: 3, k: 'DO', s: 7, p: ['2015978', '2015969'] },
+  { c: '2016631', n: 'Elementos de máquinas agrícolas', cr: 3, k: 'DO', s: 6, p: ['2015968'] },
+  { c: '2016643', n: 'Transferencia de calor y masa', cr: 3, k: 'DO', s: 6, p: ['2015741'] },
+  // VII
+  { c: '2016634', n: 'Ingeniería de riegos', cr: 3, k: 'DO', s: 7, p: ['2015961', '2016632'] },
+  { c: '2015978', n: 'Hidrología', cr: 3, k: 'DO', s: 7, p: ['1000013', '2015966'] },
   { c: '2016627', n: 'Diseño de estructuras de concreto', cr: 3, k: 'DO', s: 7, p: ['2015941'] },
+  { c: '2016633', n: 'Fuentes de potencia en la agricultura', cr: 3, k: 'DO', s: 7, p: ['2016631'] },
   { c: '2016638', n: 'Poscosecha de frutas y hortalizas', cr: 3, k: 'DO', s: 7, p: ['2016643', '2017538'] },
-  { c: '2015702', n: 'Gerencia y gestión de proyectos', cr: 3, k: 'FO', s: 7, p: ['2015703'] },
-  { c: '2016628', n: 'Diseño de sistemas de riego', cr: 3, k: 'DO', s: 8, p: ['2016634'] },
-  {
-    c: '2024045',
-    n: 'Taller de proyectos interdisciplinarios',
-    cr: 3,
-    k: 'DO',
-    s: 8,
-    p: [],
-    minCr: 100,
-    nota: 'El umbral de 100 créditos es un estimado; confirma en el SIA.',
-  },
-  { c: 'OPT-CR', n: 'Optativa de construcciones rurales', cr: 3, k: 'DOpt', s: 8, p: ['2015941'], opt: true },
-  { c: '2016639', n: 'Poscosecha de granos y semillas', cr: 3, k: 'DO', s: 8, p: ['2016643'] },
-  { c: 'OPT-CEA', n: 'Optativa de ciencias económicas', cr: 3, k: 'DOpt', s: 8, p: ['2015703'], opt: true },
-  { c: '2016630', n: 'Electrotecnia', cr: 3, k: 'DO', s: 9, p: ['OPT-FIS'] },
+  // VIII
+  { c: '2016628', n: 'Diseño de sistemas de riego', cr: 3, k: 'DO', s: 8, p: ['2016634', '2015958'] },
+  { c: '2016629', n: 'Drenaje de tierras agrícolas', cr: 3, k: 'DO', s: 8, p: ['2016634', '2015978'] },
+  { c: 'OPT-CR', n: 'Optativa de construcciones rurales', cr: 3, k: 'DOpt', s: 8, p: ['2016627'], opt: true },
+  { c: '2016636', n: 'Máquinas agrícolas', cr: 3, k: 'DO', s: 8, p: ['2016633'] },
+  { c: '2016639', n: 'Poscosecha de granos y semillas', cr: 3, k: 'DO', s: 8, p: ['2016638'] },
+  { c: '2015702', n: 'Gerencia y gestión de proyectos', cr: 3, k: 'FO', s: 8, p: ['2015703'] },
+  // IX
+  { c: '2016630', n: 'Electrotecnia', cr: 3, k: 'DO', s: 9, p: [], minCrDisciplinar: 40 },
+  { c: '2024045', n: 'Taller de proyectos interdisciplinarios', cr: 3, k: 'DO', s: 9, p: [], minCrDisciplinar: 65 },
+  // La agrupación Ciencias Económicas y Administrativas es de fundamentación (Acuerdo 030).
+  { c: 'OPT-CEA', n: 'Optativa de ciencias económicas', cr: 3, k: 'FOpt', s: 9, p: ['2015702'], opt: true },
+  // X
   { c: '2016626', n: 'Control en biosistemas', cr: 3, k: 'DO', s: 10, p: ['2016630'] },
   {
     c: 'TG',
@@ -93,9 +103,11 @@ export const BASE: Asignatura[] = [
     k: 'TG',
     s: 10,
     p: [],
-    minCr: 144,
-    nota: 'El umbral de 144 créditos (80%) es un estimado; confirma en el SIA.',
+    minCrDisciplinar: 68,
+    opt: true,
+    nota: 'Se inscribe como 2015372 (trabajo de grado) o 2015373 (asignaturas de posgrado); ver Optativas.',
   },
+  // Nivelación
   {
     c: '1000001',
     n: 'Matemáticas básicas',
@@ -103,7 +115,8 @@ export const BASE: Asignatura[] = [
     k: 'NIV',
     s: 0,
     p: [],
-    nota: 'Única oportunidad: no se puede repetir.',
+    nota:
+      'No se puede homologar, convalidar ni dar por equivalente (Circular 04 de 2013 de la Vicerrectoría Académica) y, por ser de nivelación, no se puede cancelar. Ni el Acuerdo 008 de 2008 ni el 030 de 2016 dicen que no se pueda repetir: confírmalo con la coordinación curricular.',
   },
   { c: '1000044', n: 'Inglés I', cr: 3, k: 'NIV', s: 0, p: [] },
   { c: '1000045', n: 'Inglés II', cr: 3, k: 'NIV', s: 0, p: [] },
@@ -111,18 +124,19 @@ export const BASE: Asignatura[] = [
   { c: '1000047', n: 'Inglés IV', cr: 3, k: 'NIV', s: 0, p: [] },
 ]
 
-/** Créditos sugeridos de libre elección por semestre (no son asignaturas reales del catálogo). */
+/**
+ * Créditos sugeridos de libre elección por semestre, según la malla 2021
+ * (no son asignaturas reales del catálogo). Suman los 36 exigidos.
+ */
 export const LE_SLOTS: Record<number, number> = {
   1: 2,
   2: 3,
   3: 4,
   4: 3,
-  5: 3,
   6: 3,
   7: 3,
-  8: 3,
   9: 9,
-  10: 6,
+  10: 9,
 }
 
 /** Opciones reales detrás de cada plantilla de optativa (`OPT-*`, `TG`). */

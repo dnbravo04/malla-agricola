@@ -5,8 +5,10 @@ import { LE_SLOTS } from '../../domain/data'
 import {
   ancestros,
   catalogoCompleto,
+  cumpleRequisitos,
   descendientes,
   estadoAsignatura,
+  nivelacionNoAsignada,
   prerrequisitos,
   resumenEvaluaciones,
   redondearNota,
@@ -49,30 +51,32 @@ export function Malla() {
 
   const enPlan = (codigo: string) => plan.valor.plan.some((s) => s.c.includes(codigo))
 
+  // Se calcula una vez por render: cada llamada a descendientes recorre todo el catálogo.
+  const descPorCodigo = new Map(todas.map((x) => [x.c, descendientes(x.c, todas, overrides)]))
+  const desc = (codigo: string) => descPorCodigo.get(codigo) ?? new Set<string>()
+
   function pasaFiltro(x: Asignatura, estado: EstadoAsignatura): boolean {
-    if (dependeDe) {
-      const desc = descendientes(dependeDe, todas, overrides)
-      return desc.has(x.c) || x.c === dependeDe
-    }
+    if (dependeDe) return desc(dependeDe).has(x.c) || x.c === dependeDe
     if (filtro === 'todas') return true
     if (filtro === 'F') return x.k === 'FO' || x.k === 'FOpt'
     if (filtro === 'D') return x.k === 'DO' || x.k === 'DOpt' || x.k === 'TG'
     if (filtro === 'plan') return enPlan(x.c)
     if (filtro === 'proximo') {
-      if (historial.valor[x.c]) return false
+      if (!sePuedePlanear(historial.valor[x.c]) || (!historial.valor[x.c] && x.s === 0)) return false
       const reqs = prerrequisitos(x, overrides)
-      const okAhoraOEnCurso = reqs.every((p) => {
+      const libre = (p: string) => nivelacionNoAsignada(p, todas, historial.valor)
+      const okAhoraOEnCurso = cumpleRequisitos(reqs, (p) => {
         const e = historial.valor[p]?.e
-        return e === 'aprobada' || e === 'curso'
+        return e === 'aprobada' || e === 'curso' || libre(p)
       })
-      const yaDisponible = reqs.every((p) => historial.valor[p]?.e === 'aprobada')
+      const yaDisponible = cumpleRequisitos(reqs, (p) => historial.valor[p]?.e === 'aprobada' || libre(p))
       return okAhoraOEnCurso && !yaDisponible
     }
     return estado === filtro
   }
 
   const abiertoAncestros = abierto ? ancestros(abierto, todas, overrides) : null
-  const abiertoDescendientes = abierto ? descendientes(abierto, todas, overrides) : null
+  const abiertoDescendientes = abierto ? desc(abierto) : null
 
   function resaltadoDe(codigo: string): Resaltado | undefined {
     if (!abierto) return undefined
@@ -117,8 +121,8 @@ export function Malla() {
   const nivelacion = todas.filter((a) => a.s === 0)
 
   const opcionesDep = todas
-    .filter((x) => x.s > 0 && descendientes(x.c, todas, overrides).size > 0)
-    .sort((a, b) => descendientes(b.c, todas, overrides).size - descendientes(a.c, todas, overrides).size)
+    .filter((x) => desc(x.c).size > 0)
+    .sort((a, b) => desc(b.c).size - desc(a.c).size)
 
   const hayVisibles = todas.some((x) => x.s > 0 && pasaFiltro(x, estadoAsignatura(x, historial.valor, todas, overrides)))
 
@@ -151,7 +155,7 @@ export function Malla() {
           <option value="">—</option>
           {opcionesDep.map((x) => (
             <option key={x.c} value={x.c}>
-              {x.n} ({descendientes(x.c, todas, overrides).size})
+              {x.n} ({desc(x.c).size})
             </option>
           ))}
         </select>

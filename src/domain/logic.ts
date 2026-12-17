@@ -25,17 +25,43 @@ export function catalogoCompleto(custom: Asignatura[]): Asignatura[] {
   return BASE.concat(custom)
 }
 
-/** Prerrequisitos efectivos: el override del usuario si existe, si no el del catálogo (inferido). */
+/** Prerrequisitos efectivos: el override del usuario si existe, si no el del catálogo. */
 export function prerrequisitos(asignatura: Asignatura, overrides: OverridesPrerrequisitos): string[] {
   return overrides[asignatura.c] ?? asignatura.p
 }
 
+/** 'A|B' → ['A', 'B']: basta con cualquiera de las alternativas. */
+export function alternativas(requisito: string): string[] {
+  return requisito.split('|')
+}
+
 /**
- * Un override manual del usuario se considera 'confirmado' (lo revisó él mismo
- * contra su SIA); todo lo que viene solo del catálogo es 'inferido'.
+ * Una asignatura de nivelación solo es prerrequisito si se la asignaron a
+ * uno (tiene registro en el historial). Sin registro, no se exige: quien
+ * pasó el examen de admisión no la ve nunca.
  */
-export function fuentePrerrequisitos(codigo: string, overrides: OverridesPrerrequisitos): Fuente {
-  return codigo in overrides ? 'confirmado' : 'inferido'
+export function nivelacionNoAsignada(codigo: string, catalogo: Asignatura[], historial: Historial): boolean {
+  return !historial[codigo] && porCodigo(catalogo, codigo)?.k === 'NIV'
+}
+
+/** Cada requisito se cumple si al menos una de sus alternativas está aprobada (o asumida aprobada). */
+export function cumpleRequisitos(requisitos: string[], aprobada: (codigo: string) => boolean): boolean {
+  return requisitos.every((r) => alternativas(r).some(aprobada))
+}
+
+/** Todos los códigos que aparecen en los requisitos (alternativas incluidas), para el grafo de dependencias. */
+export function codigosPrerrequisito(asignatura: Asignatura, overrides: OverridesPrerrequisitos): string[] {
+  return prerrequisitos(asignatura, overrides).flatMap(alternativas)
+}
+
+/**
+ * Override del usuario en Ajustes: 'confirmado' (lo revisó contra su SIA).
+ * Catálogo base: 'confirmado' (verificado contra el Acuerdo 030 de 2016).
+ * Asignatura agregada a mano sin override: 'inferido'.
+ */
+export function fuentePrerrequisitos(asignatura: Asignatura, overrides: OverridesPrerrequisitos): Fuente {
+  if (asignatura.c in overrides) return 'confirmado'
+  return asignatura.custom ? 'inferido' : 'confirmado'
 }
 
 /**
@@ -211,6 +237,19 @@ export function creditosAprobadosDelPlan(catalogo: Asignatura[], historial: Hist
   return total
 }
 
+/** Créditos disciplinares aprobados (DO + DOpt + TG): el umbral de Electrotecnia, Taller y Trabajo de grado. */
+export function creditosDisciplinaresAprobados(catalogo: Asignatura[], historial: Historial): number {
+  let total = 0
+  for (const x of catalogo) {
+    if (esDisciplinar(x) && historial[x.c]?.e === 'aprobada') total += x.cr
+  }
+  return total
+}
+
+function esDisciplinar(x: Asignatura): boolean {
+  return x.k === 'DO' || x.k === 'DOpt' || x.k === 'TG'
+}
+
 /** Créditos aprobados totales del estudiante, incluida nivelación (para los 196). */
 export function creditosTotalesEstudiante(catalogo: Asignatura[], historial: Historial): number {
   let total = 0
@@ -233,8 +272,15 @@ export function estadoAsignatura(
   if (asignatura.minCr != null && creditosAprobadosDelPlan(catalogo, historial) < asignatura.minCr) {
     return 'bloqueada'
   }
-  const cumpleTodos = prerrequisitos(asignatura, overrides).every(
-    (p) => historial[p]?.e === 'aprobada',
+  if (
+    asignatura.minCrDisciplinar != null &&
+    creditosDisciplinaresAprobados(catalogo, historial) < asignatura.minCrDisciplinar
+  ) {
+    return 'bloqueada'
+  }
+  const cumpleTodos = cumpleRequisitos(
+    prerrequisitos(asignatura, overrides),
+    (p) => historial[p]?.e === 'aprobada' || nivelacionNoAsignada(p, catalogo, historial),
   )
   return cumpleTodos ? 'disponible' : 'bloqueada'
 }
@@ -484,6 +530,38 @@ export function aprobadoHastaPeriodo(
   return set
 }
 
+/**
+ * Créditos que se asumen aprobados al llegar al periodo `indice` (aprobados +
+ * en curso + planeados antes): del plan (sin nivelación) y disciplinares.
+ */
+export function creditosAsumidosHastaPeriodo(
+  catalogo: Asignatura[],
+  historial: Historial,
+  plan: SemestrePlan[],
+  indice: number,
+): { plan: number; disciplinar: number } {
+  const r = { plan: 0, disciplinar: 0 }
+  const sumar = (x: Asignatura) => {
+    if (x.k === 'NIV') return
+    r.plan += x.cr
+    if (esDisciplinar(x)) r.disciplinar += x.cr
+  }
+  for (const x of catalogo) {
+    const e = historial[x.c]?.e
+    if (e === 'aprobada' || e === 'curso') sumar(x)
+  }
+  for (let j = 0; j < indice; j++) {
+    for (const codigo of plan[j].c) {
+      if (codigo === 'LE') r.plan += 3
+      else {
+        const x = porCodigo(catalogo, codigo)
+        if (x) sumar(x)
+      }
+    }
+  }
+  return r
+}
+
 /** Créditos del plan acumulados (aprobados + en curso + planeados) hasta antes del periodo `indice`. */
 export function creditosAcumuladosHastaPeriodo(
   catalogo: Asignatura[],
@@ -491,20 +569,28 @@ export function creditosAcumuladosHastaPeriodo(
   plan: SemestrePlan[],
   indice: number,
 ): number {
-  let total = creditosAprobadosDelPlan(catalogo, historial)
-  for (const x of catalogo) {
-    if (x.k !== 'NIV' && historial[x.c]?.e === 'curso') total += x.cr
+  return creditosAsumidosHastaPeriodo(catalogo, historial, plan, indice).plan
+}
+
+interface ContextoPeriodo {
+  aprobado: Set<string>
+  creditos: { plan: number; disciplinar: number }
+}
+
+/** Lo asumido al llegar al periodo `indice`: se calcula una vez por periodo, no por asignatura. */
+function contextoPeriodo(catalogo: Asignatura[], historial: Historial, plan: SemestrePlan[], indice: number): ContextoPeriodo {
+  const aprobado = aprobadoHastaPeriodo(plan, historial, indice)
+  for (const x of catalogo) if (nivelacionNoAsignada(x.c, catalogo, historial)) aprobado.add(x.c)
+  return {
+    aprobado,
+    creditos: creditosAsumidosHastaPeriodo(catalogo, historial, plan, indice),
   }
-  for (let j = 0; j < indice; j++) {
-    for (const codigo of plan[j].c) {
-      if (codigo === 'LE') total += 3
-      else {
-        const x = porCodigo(catalogo, codigo)
-        if (x && x.k !== 'NIV') total += x.cr
-      }
-    }
-  }
-  return total
+}
+
+function cumpleEnContexto(x: Asignatura, ctx: ContextoPeriodo, overrides: OverridesPrerrequisitos): boolean {
+  if (x.minCr != null && ctx.creditos.plan < x.minCr) return false
+  if (x.minCrDisciplinar != null && ctx.creditos.disciplinar < x.minCrDisciplinar) return false
+  return cumpleRequisitos(prerrequisitos(x, overrides), (p) => ctx.aprobado.has(p))
 }
 
 /** Si `codigo` se puede cursar en el periodo `indice` del plan, dado lo asumido aprobado antes (regla 12). */
@@ -519,11 +605,7 @@ export function cumplePrerrequisitosEnPeriodo(
   if (codigo === 'LE') return true
   const x = porCodigo(catalogo, codigo)
   if (!x) return false
-  if (x.minCr != null && creditosAcumuladosHastaPeriodo(catalogo, historial, plan, indice) < x.minCr) {
-    return false
-  }
-  const asumidoAprobado = aprobadoHastaPeriodo(plan, historial, indice)
-  return prerrequisitos(x, overrides).every((p) => asumidoAprobado.has(p))
+  return cumpleEnContexto(x, contextoPeriodo(catalogo, historial, plan, indice), overrides)
 }
 
 export interface ResultadoValidacionPeriodo {
@@ -547,9 +629,12 @@ export function validarPlan(
       (a, c) => a + (c === 'LE' ? 3 : (porCodigo(catalogo, c)?.cr ?? 0)),
       0,
     )
-    const invalidos = sem.c.filter(
-      (c) => !cumplePrerrequisitosEnPeriodo(c, catalogo, historial, plan, i, overrides),
-    )
+    const ctx = contextoPeriodo(catalogo, historial, plan, i)
+    const invalidos = sem.c.filter((c) => {
+      if (c === 'LE') return false
+      const x = porCodigo(catalogo, c)
+      return !x || !cumpleEnContexto(x, ctx, overrides)
+    })
     return { creditos, excedeTope: creditos > maxCreditosPorPeriodo, invalidos }
   })
 }
@@ -565,7 +650,7 @@ export function ancestros(
 ): Set<string> {
   const x = porCodigo(catalogo, codigo)
   if (!x) return visitados
-  for (const p of prerrequisitos(x, overrides)) {
+  for (const p of codigosPrerrequisito(x, overrides)) {
     if (!visitados.has(p)) {
       visitados.add(p)
       ancestros(p, catalogo, overrides, visitados)
@@ -582,7 +667,7 @@ export function descendientes(
   visitados: Set<string> = new Set(),
 ): Set<string> {
   for (const y of catalogo) {
-    if (prerrequisitos(y, overrides).includes(codigo) && !visitados.has(y.c)) {
+    if (codigosPrerrequisito(y, overrides).includes(codigo) && !visitados.has(y.c)) {
       visitados.add(y.c)
       descendientes(y.c, catalogo, overrides, visitados)
     }
@@ -597,7 +682,7 @@ export function profundidad(codigo: string, catalogo: Asignatura[], overrides: O
     if (memo[c] != null) return memo[c]
     let m = 0
     for (const y of catalogo) {
-      if (prerrequisitos(y, overrides).includes(c)) m = Math.max(m, 1 + f(y.c))
+      if (codigosPrerrequisito(y, overrides).includes(c)) m = Math.max(m, 1 + f(y.c))
     }
     memo[c] = m
     return m
@@ -660,11 +745,12 @@ export function candidatasParaPeriodo(
   overrides: OverridesPrerrequisitos,
 ): Asignatura[] {
   const yaPlaneado = new Set(plan.flatMap((s) => s.c))
+  const ctx = contextoPeriodo(catalogo, historial, plan, indice)
   return catalogo.filter(
     (x) =>
       (historial[x.c] ? sePuedePlanear(historial[x.c]) : x.s > 0) &&
       !yaPlaneado.has(x.c) &&
-      cumplePrerrequisitosEnPeriodo(x.c, catalogo, historial, plan, indice, overrides),
+      cumpleEnContexto(x, ctx, overrides),
   )
 }
 

@@ -291,10 +291,14 @@ export function Ajustes() {
           </div>
           <div>
             <label className="mb-0.5 block text-xs text-tinta-2">
-              Prerrequisitos (códigos separados por coma; vacío = ninguno){' '}
+              Prerrequisitos (códigos separados por coma; A|B = A o B; vacío = ninguno){' '}
               {codigoSeleccionado && (
                 <span className="text-sol">
-                  {fuentePrerrequisitos(codigoSeleccionado, catalogo.valor.pre) === 'inferido' ? '· inferido' : '· confirmado por ti'}
+                  {codigoSeleccionado in catalogo.valor.pre
+                    ? '· editados por ti'
+                    : asignaturaSel && fuentePrerrequisitos(asignaturaSel, catalogo.valor.pre) === 'inferido'
+                      ? '· inferido'
+                      : '· según el Acuerdo 030 de 2016'}
                 </span>
               )}
             </label>

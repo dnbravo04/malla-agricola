@@ -21,14 +21,16 @@ export interface Asignatura {
   /** Semestre sugerido en la malla (1-10; 0 = nivelación). */
   s: number
   /**
-   * Códigos de los prerrequisitos, reconstruidos de la estructura estándar
-   * del plan (no del SIA): son siempre `fuente: 'inferido'` a este nivel de
-   * catálogo. Un override del usuario en Ajustes (ver `logic.ts`,
-   * `fuentePrerrequisitos`) es lo único que los vuelve 'confirmado'.
+   * Códigos de los prerrequisitos (de matrícula). 'A|B' = basta con A o con B.
+   * Los del catálogo base salen del Acuerdo 030 de 2016 ('confirmado'); los de
+   * asignaturas agregadas por el usuario, 'inferido'; un override en Ajustes
+   * es 'confirmado' (ver `fuentePrerrequisitos` en `logic.ts`).
    */
   p: string[]
-  /** Créditos mínimos aprobados del plan (180) para poder inscribirla, si aplica (Taller de proyectos, Trabajo de grado). Siempre 'inferido'; el porqué va en `nota`. */
+  /** Créditos aprobados del plan (180, sin nivelación) para poder inscribirla. Para asignaturas agregadas a mano. */
   minCr?: number
+  /** Créditos disciplinares aprobados (DO + DOpt + TG) para poder inscribirla (Electrotecnia, Taller, Trabajo de grado). */
+  minCrDisciplinar?: number
   /** Nota aclaratoria para el usuario (p. ej. umbral estimado, única oportunidad). */
   nota?: string
   /** Es una plantilla de optativa (el detalle real de opciones vive en OPTATIVAS). */

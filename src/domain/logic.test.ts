@@ -11,11 +11,14 @@ import {
   claseNecesidad,
   creditosAprobadosDelPlan,
   creditosAcumuladosHastaPeriodo,
+  creditosAsumidosHastaPeriodo,
+  creditosDisciplinaresAprobados,
   creditosDisponibles,
   creditosPendientesPorAprobar,
   creditosPorTipologia,
   creditosTotalesEstudiante,
   cumplePrerrequisitosEnPeriodo,
+  cumpleRequisitos,
   descendientes,
   diasHasta,
   estadoAsignatura,
@@ -713,17 +716,66 @@ describe('puntosGraficaPapa', () => {
   })
 })
 
-describe('prerrequisitos: catálogo siempre inferido, override del usuario lo vuelve confirmado', () => {
+describe('prerrequisitos: catálogo del Acuerdo 030 confirmado, agregadas a mano inferidas, override confirmado', () => {
   const asignatura: Asignatura = { c: 'X', n: 'X', cr: 3, k: 'FO', s: 1, p: ['A'] }
+  const custom: Asignatura = { ...asignatura, c: 'Y', custom: true }
 
   it('sin override, usa el prerrequisito del catálogo', () => {
     expect(prerrequisitos(asignatura, {})).toEqual(['A'])
-    expect(fuentePrerrequisitos('X', {})).toBe('inferido')
+    expect(fuentePrerrequisitos(asignatura, {})).toBe('confirmado')
+    expect(fuentePrerrequisitos(custom, {})).toBe('inferido')
   })
 
   it('con override del usuario, lo reemplaza y queda confirmado', () => {
-    const overrides = { X: ['Z'] }
+    const overrides = { X: ['Z'], Y: [] }
     expect(prerrequisitos(asignatura, overrides)).toEqual(['Z'])
-    expect(fuentePrerrequisitos('X', overrides)).toBe('confirmado')
+    expect(fuentePrerrequisitos(asignatura, overrides)).toBe('confirmado')
+    expect(fuentePrerrequisitos(custom, overrides)).toBe('confirmado')
+  })
+
+  it("'A|B' se cumple con cualquiera de las dos", () => {
+    expect(cumpleRequisitos(['A|B'], (c) => c === 'B')).toBe(true)
+    expect(cumpleRequisitos(['A|B', 'C'], (c) => c === 'B')).toBe(false)
+  })
+
+  it('el grafo de dependencias ve las dos alternativas', () => {
+    const cat: Asignatura[] = [
+      { c: 'A', n: 'A', cr: 3, k: 'FO', s: 1, p: [] },
+      { c: 'B', n: 'B', cr: 3, k: 'FO', s: 1, p: [] },
+      { c: 'O', n: 'O', cr: 3, k: 'FOpt', s: 2, p: ['A|B'] },
+    ]
+    expect(descendientes('B', cat, {})).toEqual(new Set(['O']))
+    expect(estadoAsignatura(cat[2], { A: reg('aprobada', 4) }, cat, {})).toBe('disponible')
+  })
+})
+
+describe('regla 8/12 — umbral de créditos disciplinares y nivelación', () => {
+  const cat: Asignatura[] = [
+    { c: 'NIV', n: 'Mat básicas', cr: 4, k: 'NIV', s: 0, p: [] },
+    { c: 'CAL', n: 'Cálculo', cr: 4, k: 'FO', s: 1, p: ['NIV'] },
+    { c: 'D1', n: 'D1', cr: 30, k: 'DO', s: 1, p: [] },
+    { c: 'F1', n: 'F1', cr: 30, k: 'FO', s: 1, p: [] },
+    { c: 'ELE', n: 'Electrotecnia', cr: 3, k: 'DO', s: 9, p: [], minCrDisciplinar: 40 },
+  ]
+
+  it('Electrotecnia pide 40 créditos disciplinares; los de fundamentación no cuentan', () => {
+    expect(estadoAsignatura(cat[4], { D1: reg('aprobada', 4), F1: reg('aprobada', 4) }, cat, {})).toBe('bloqueada')
+    expect(creditosDisciplinaresAprobados(cat, { D1: reg('aprobada', 4) })).toBe(30)
+  })
+
+  it('en el plan, lo disciplinar planeado antes cuenta para el umbral', () => {
+    const plan: SemestrePlan[] = [{ n: 'P0', c: [] }, { n: 'P1', c: ['ELE'] }]
+    const conD2 = [...cat, { c: 'D2', n: 'D2', cr: 10, k: 'DO' as const, s: 2, p: [] }]
+    plan[0].c.push('D2')
+    expect(creditosAsumidosHastaPeriodo(conD2, { D1: reg('aprobada', 4) }, plan, 1)).toEqual({ plan: 40, disciplinar: 40 })
+    expect(cumplePrerrequisitosEnPeriodo('ELE', conD2, { D1: reg('aprobada', 4) }, plan, 1, {})).toBe(true)
+  })
+
+  it('la nivelación no asignada (sin registro) no se exige; la reprobada sí', () => {
+    expect(estadoAsignatura(cat[1], {}, cat, {})).toBe('disponible')
+    expect(cumplePrerrequisitosEnPeriodo('CAL', cat, { NIV: reg('reprobada', 2.8) }, [{ n: 'P0', c: ['CAL'] }], 0, {})).toBe(false)
+    expect(
+      cumplePrerrequisitosEnPeriodo('CAL', cat, { NIV: reg('reprobada', 2.8) }, [{ n: 'P0', c: ['NIV'] }, { n: 'P1', c: ['CAL'] }], 1, {}),
+    ).toBe(true)
   })
 })
