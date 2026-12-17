@@ -1,6 +1,8 @@
 import { BASE, EXIGIDOS } from './data'
+import type { ArchivoAsignatura, SemestreDoc } from './documentos'
 import type {
   Asignatura,
+  Asistencia,
   Componente,
   EstadoAsignatura,
   Evaluacion,
@@ -325,6 +327,67 @@ export function faltasMaximas(sesionesTotales: number, topePorcentaje: number): 
 /** Perder por inasistencia implica nota final 0.0 sin importar las notas (regla 9). */
 export function perdidoPorFaltas(faltasUsadas: number, faltasMax: number): boolean {
   return faltasUsadas > faltasMax
+}
+
+// ---------- cerrar semestre ----------
+
+/**
+ * Definitiva que se propone al cerrar el semestre: 0.0 si se pasó del tope
+ * de faltas (art. 32); si los pesos suman 100, lo acumulado redondeado
+ * (art. 30, lo no calificado cuenta como 0); si no, null (que la escriba el
+ * usuario).
+ */
+export function notaPropuesta(evaluaciones: Evaluacion[], asistencia?: Asistencia): number | null {
+  if (asistencia && perdidoPorFaltas(asistencia.faltas.length, faltasMaximas(asistencia.tot, asistencia.lim))) return 0
+  const r = resumenEvaluaciones(evaluaciones)
+  if (r.pesoTotal !== 100) return null
+  return redondearNota(r.notaFinal ?? r.puntosAsegurados ?? 0)
+}
+
+export interface CierreAsignatura {
+  codigo: string
+  /** Definitiva (se guarda redondeada). */
+  g: number
+}
+
+/**
+ * Cierra el periodo: cada asignatura en curso de `cierres` queda aprobada o
+ * reprobada con su definitiva redondeada, y sus evaluaciones, asistencia y
+ * bloques de horario pasan a `semestre.archivo[periodo][codigo]`.
+ */
+export function cerrarSemestre(
+  historial: Historial,
+  semestre: SemestreDoc,
+  periodo: string,
+  cierres: CierreAsignatura[],
+): { historial: Historial; semestre: SemestreDoc } {
+  const h = { ...historial }
+  const evals = { ...semestre.evals }
+  const asist = { ...semestre.asist }
+  const codigos = new Set(cierres.map((c) => c.codigo))
+  const archivoPeriodo = { ...(semestre.archivo?.[periodo] ?? {}) }
+  for (const { codigo, g } of cierres) {
+    const nota = redondearNota(Math.max(0, Math.min(5, g)))
+    h[codigo] = registrarIntento(h[codigo], { e: estaAprobada(nota) ? 'aprobada' : 'reprobada', g: nota, per: periodo })!
+    const archivado: ArchivoAsignatura = {
+      evals: evals[codigo] ?? [],
+      horario: semestre.horario.filter((b) => b.c === codigo),
+    }
+    if (asist[codigo]) archivado.asist = asist[codigo]
+    archivoPeriodo[codigo] = archivado
+    delete evals[codigo]
+    delete asist[codigo]
+  }
+  return {
+    historial: h,
+    semestre: {
+      ...semestre,
+      evals,
+      asist,
+      horario: semestre.horario.filter((b) => !codigos.has(b.c)),
+      archivo: { ...semestre.archivo, [periodo]: archivoPeriodo },
+    },
+  }
 }
 
 // ---------- regla 10: cupo de créditos ----------

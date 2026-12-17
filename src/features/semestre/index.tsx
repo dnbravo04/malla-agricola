@@ -3,6 +3,7 @@ import { catalogoCompleto, claseNecesidad, estaAprobada, notasProyectadas, papa,
 import type { Evaluacion } from '../../domain/types'
 import { useAppState } from '../../storage/AppStateContext'
 import { BloqueAsistencia } from './BloqueAsistencia'
+import { CerrarSemestre } from './CerrarSemestre'
 import { FilaEvaluacion } from './FilaEvaluacion'
 import { LectorPrograma } from './LectorPrograma'
 
@@ -65,6 +66,8 @@ export function Semestre() {
           </div>
         </div>
       </div>
+
+      <CerrarSemestre enCurso={enCurso} todas={todas} />
 
       {enCurso.map((x) => {
         const evals = semestre.valor.evals[x.c] ?? []

@@ -6,6 +6,7 @@ import {
   autoPlan,
   avanzarPeriodo,
   candidatasParaPeriodo,
+  cerrarSemestre,
   claseNecesidad,
   creditosAprobadosDelPlan,
   creditosAcumuladosHastaPeriodo,
@@ -19,6 +20,7 @@ import {
   estadoAsignatura,
   estaAprobada,
   minimoExacto,
+  notaPropuesta,
   notasProyectadas,
   redondearNota,
   faltasMaximas,
@@ -339,6 +341,49 @@ describe('regla 9 — asistencia', () => {
 
   it('estar justo en el tope no la pierde', () => {
     expect(perdidoPorFaltas(7, 7)).toBe(false)
+  })
+})
+
+describe('cerrar semestre', () => {
+  it('propone la definitiva redondeada si los pesos suman 100', () => {
+    expect(notaPropuesta([ev(40, 2.0), ev(40, 2.5), ev(20, 2.5)])).toBe(2.3) // 2.3 exacto
+    expect(notaPropuesta([ev(50, 4.0), ev(50, 4.5)])).toBe(4.3) // 4.25 → 4.3
+  })
+
+  it('propone 0.0 si se pasó del tope de faltas (art. 32)', () => {
+    expect(notaPropuesta([ev(100, 5.0)], { tot: 10, lim: 20, faltas: [{ fecha: '' }, { fecha: '' }, { fecha: '' }] })).toBe(0)
+  })
+
+  it('sin pesos completos no propone nada', () => {
+    expect(notaPropuesta([ev(50, 4.0)])).toBeNull()
+  })
+
+  it('registra la definitiva y archiva lo del semestre por periodo', () => {
+    const historial: Historial = {
+      CAL: { e: 'curso', g: null, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] },
+      QUI: reg('curso', null, { per: '2027-1S' }),
+    }
+    const semestre = {
+      evals: { CAL: [ev(100, 3.6)], QUI: [ev(100, 4.0)] },
+      asist: { CAL: { tot: 32, lim: 20, faltas: [] } },
+      horario: [
+        { c: 'CAL', d: 'Lunes', fuenteD: 'inferido' as const, i: '07:00', f: '09:00' },
+        { c: 'QUI', d: 'Martes', fuenteD: 'inferido' as const, i: '07:00', f: '09:00' },
+      ],
+    }
+    const r = cerrarSemestre(historial, semestre, '2027-1S', [{ codigo: 'CAL', g: 3.64 }])
+    expect(r.historial.CAL).toEqual({ e: 'aprobada', g: 3.6, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] })
+    expect(r.historial.QUI.e).toBe('curso') // no se cerró
+    expect(r.semestre.evals).toEqual({ QUI: [ev(100, 4.0)] })
+    expect(r.semestre.asist).toEqual({})
+    expect(r.semestre.horario.map((b) => b.c)).toEqual(['QUI'])
+    expect(r.semestre.archivo?.['2027-1S'].CAL.evals).toEqual([ev(100, 3.6)])
+    expect(r.semestre.archivo?.['2027-1S'].CAL.horario).toHaveLength(1)
+  })
+
+  it('una definitiva bajo 2.95 queda reprobada', () => {
+    const r = cerrarSemestre({ A: reg('curso', null) }, { evals: {}, asist: {}, horario: [] }, '2026-2S', [{ codigo: 'A', g: 2.28 }])
+    expect(r.historial.A).toEqual({ e: 'reprobada', g: 2.3, per: '2026-2S' })
   })
 })
 
