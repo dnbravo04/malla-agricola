@@ -16,6 +16,24 @@ npm run build     # type-check + build de producción
 
 La app es 100% usable sin Firebase configurado — funciona en modo invitado con IndexedDB local. Firebase solo hace falta para iniciar sesión, sincronizar entre dispositivos y las notificaciones.
 
+## App de Android (`android/`)
+
+App nativa (Kotlin + Jetpack Compose), solo para Android y para un solo usuario: se instala con el APK, sin tiendas. Es un segundo cliente de los mismos datos que la web; las decisiones están en `DECISIONES.md`, sección "App nativa de Android".
+
+Hace falta un JDK 21 y el Android SDK (`local.properties` con `sdk.dir`, que no se sube al repo). Desde `android/`:
+
+```
+./gradlew :domain:test           # las reglas de negocio y su JSON, sin emulador (~20 s)
+./gradlew :app:testDebugUnitTest # el almacenamiento local
+./gradlew :app:assembleDebug     # el APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+Para instalarlo en el teléfono: copiar el APK y abrirlo (permitir "instalar apps de orígenes desconocidos" para el explorador de archivos), o con el teléfono por USB y la depuración activada, `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+
+El catálogo de la malla (`Data.kt`) se **genera** desde `src/domain/data.ts`, no se edita a mano: `node --experimental-strip-types --no-warnings scripts/generar_data_kt.mjs "$(pwd -W)/src/domain/data.ts" android/domain/src/main/kotlin/app/mallaagricola/domain/Data.kt`. Si cambia una regla de `logic.ts`, se cambia también en `Logic.kt`, con su prueba.
+
+Primera versión: modo invitado (los datos viven en el teléfono) y las pantallas Malla, Semestre en curso, Notas y Ajustes. Faltan: sesión con Google y sincronización con Firestore, notificaciones, Planeador, Horario y fechas, y Optativas.
+
 ## Estado del proyecto
 
 - **Hito 0**: catálogo del plan de estudios y lógica de dominio (`src/domain`), con tests de las 12 reglas de negocio.

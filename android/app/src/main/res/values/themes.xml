@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.MallaAgricola" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#EEF0E4</item>
+        <item name="android:statusBarColor">#1D2419</item>
+        <item name="android:navigationBarColor">#EEF0E4</item>
+    </style>
+</resources>
