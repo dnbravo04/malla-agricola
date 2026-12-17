@@ -415,7 +415,7 @@ describe('cerrar semestre', () => {
 describe('regla 10 — cupo de créditos (art. 11, 12, 16)', () => {
   it('sin nada cursado: cupo 196, margen 0', () => {
     const r = resumenCupo(BASE, {})
-    expect(r).toEqual({ cupo: 196, adicional: 0, consumidos: 0, porInscribir: 196, margen: 0 })
+    expect(r).toEqual({ cupo: 196, adicional: 0, consumidos: 0, porInscribir: 196, margen: 0, ajuste: 0 })
   })
 
   it('el adicional se gana a 2 por crédito aprobado, con tope de 80', () => {
@@ -440,6 +440,12 @@ describe('regla 10 — cupo de créditos (art. 11, 12, 16)', () => {
       '1000024': { e: 'aprobada', g: 3.5, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] },
     }
     expect(resumenCupo(BASE, historial).margen).toBe(6 - 3)
+  })
+
+  it('el ajuste manual se suma al margen (calibración con el SIA)', () => {
+    const h: Historial = { '1000024': reg('reprobada', 2.0) }
+    expect(resumenCupo(BASE, h).margen).toBe(-3)
+    expect(resumenCupo(BASE, h, 5)).toMatchObject({ margen: 2, ajuste: 5 })
   })
 
   it('una cancelada sin descuento (art. 16) no consume cupo', () => {

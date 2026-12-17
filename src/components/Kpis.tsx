@@ -8,6 +8,8 @@ interface KpisProps {
   enCurso: number
   pendientes: number
   margenCupo: number
+  /** El margen aún no se calibró contra el SIA. */
+  cupoEstimado?: boolean
   proxima?: { dias: number; texto: string }
 }
 
@@ -16,7 +18,7 @@ interface KpisProps {
  * ninguna), el resto va secundario (bug #7 del prototipo: seis números del
  * mismo tamaño no comunican nada).
  */
-export function Kpis({ papa, aprobados, enCurso, pendientes, margenCupo, proxima }: KpisProps) {
+export function Kpis({ papa, aprobados, enCurso, pendientes, margenCupo, cupoEstimado, proxima }: KpisProps) {
   const dias = proxima ? (proxima.dias === 0 ? 'hoy' : proxima.dias === 1 ? '1 día' : `${proxima.dias} días`) : ''
   const principal = proxima ? { valor: dias, etiqueta: proxima.texto } : { valor: fmt(papa), etiqueta: 'PAPA' }
 
@@ -42,7 +44,7 @@ export function Kpis({ papa, aprobados, enCurso, pendientes, margenCupo, proxima
           <b className="text-tinta">{pendientes}</b> pendientes
         </span>
         <span>
-          <b className="text-tinta">{margenCupo}</b> margen de cupo
+          <b className="text-tinta">{margenCupo}</b> margen de cupo{cupoEstimado && ' (est.)'}
         </span>
       </div>
     </div>

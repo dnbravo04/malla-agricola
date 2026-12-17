@@ -26,7 +26,10 @@ export function Ajustes() {
   const disp = useDraftValue(String(config.valor.disp), (v) => config.set((p) => ({ ...p, disp: Number(v) || 0 })))
   const metaPapa = useDraftValue(String(config.valor.metaPapa), (v) => config.set((p) => ({ ...p, metaPapa: Number(v) || 4.3 })))
 
-  const rc = resumenCupo(todas, historial.valor)
+  const rc = resumenCupo(todas, historial.valor, config.valor.ajusteCupo ?? 0)
+  const ajusteCupo = useDraftValue(String(config.valor.ajusteCupo ?? 0), (v) =>
+    config.set((p) => ({ ...p, ajusteCupo: Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0 })),
+  )
 
   const [nombre, setNombre] = useState('')
   const [codigo, setCodigo] = useState('')
@@ -191,6 +194,22 @@ export function Ajustes() {
           <Campo label="Disponibles según SIA (referencia)" draft={disp} />
           <Campo label="Meta de PAPA" draft={metaPapa} step={0.1} />
         </div>
+        <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-md bg-papel-2 p-2.5">
+          <Campo label="Ajuste al margen (créditos, puede ser negativo)" draft={ajusteCupo} />
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              checked={!!config.valor.cupoCalibrado}
+              onChange={(e) => config.set((p) => ({ ...p, cupoCalibrado: e.target.checked }))}
+            />
+            Ya lo comparé con mi SIA y coincide
+          </label>
+          <p className="basis-full text-xs text-tinta-2">
+            El margen es una estimación hasta que lo compares con el SIA (¿cuenta la nivelación para el adicional? ¿está
+            todo tu historial cargado?). Mientras no lo marques como calibrado, el aviso de cupo es ámbar, no rojo. Si
+            difiere, escribe aquí la diferencia para ajustarlo.
+          </p>
+        </div>
         <table className="mt-3 text-sm">
           <tbody>
             <tr>
@@ -214,8 +233,11 @@ export function Ajustes() {
               <td className="text-right">− {rc.porInscribir}</td>
             </tr>
             <tr className="border-t border-papel-2">
-              <td className="pr-4">Margen</td>
-              <td className={`text-right font-semibold ${rc.margen < 0 ? 'text-oxido' : ''}`}>{rc.margen}</td>
+              <td className="pr-4">Margen{config.valor.cupoCalibrado ? '' : ' (estimado)'}</td>
+              <td className={`text-right font-semibold ${rc.margen < 0 && config.valor.cupoCalibrado ? 'text-oxido' : ''}`}>
+                {rc.margen}
+                {rc.ajuste !== 0 && <span className="font-normal text-tinta-2"> (incluye ajuste de {rc.ajuste})</span>}
+              </td>
             </tr>
           </tbody>
         </table>

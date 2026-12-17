@@ -470,8 +470,10 @@ export interface ResumenCupo {
   consumidos: number
   /** Créditos que aún falta inscribir para terminar (por componente, sin contar lo en curso). */
   porInscribir: number
-  /** cupo − consumidos − porInscribir. Negativo: no alcanza para inscribir lo pendiente (art. 44, num. 4). */
+  /** cupo − consumidos − porInscribir + ajuste. Negativo: no alcanza para inscribir lo pendiente (art. 44, num. 4). */
   margen: number
+  /** Ajuste manual que se sumó al margen (calibración contra el SIA). */
+  ajuste: number
 }
 
 /**
@@ -481,7 +483,7 @@ export interface ResumenCupo {
  * marcada `sinDescuento` (antes de terminar la 2.ª semana o autorizada).
  * El margen equivale a "adicional ganado − créditos perdidos".
  */
-export function resumenCupo(catalogo: Asignatura[], historial: Historial): ResumenCupo {
+export function resumenCupo(catalogo: Asignatura[], historial: Historial, ajuste = 0): ResumenCupo {
   const adicional = Math.min(80, 2 * creditosTotalesEstudiante(catalogo, historial))
   const cupo = 180 + adicional + EXIGIDOS.NIV
   let consumidos = 0
@@ -500,7 +502,7 @@ export function resumenCupo(catalogo: Asignatura[], historial: Historial): Resum
   for (const k of Object.keys(EXIGIDOS) as Componente[]) {
     porInscribir += Math.max(0, EXIGIDOS[k] - porTipo[k].aprobados - porTipo[k].enCurso - (cerradasSinRepetir[k] ?? 0))
   }
-  return { cupo, adicional, consumidos, porInscribir, margen: cupo - consumidos - porInscribir }
+  return { cupo, adicional, consumidos, porInscribir, margen: cupo - consumidos - porInscribir + ajuste, ajuste }
 }
 
 // ---------- regla 11: créditos por tipología ----------

@@ -25,14 +25,14 @@ import { AuthProvider, useAuth } from './lib/AuthContext'
 import { AppStateProvider, useAppState } from './storage/AppStateContext'
 
 function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId) => void }) {
-  const { historial, catalogo, semestre } = useAppState()
+  const { historial, catalogo, semestre, config } = useAppState()
   const { usuario } = useAuth()
   const todas = catalogoCompleto(catalogo.valor.custom)
   const resultadoPapa = papa(todas, historial.valor)
   const papaProyectado = papa(todas, historial.valor, notasProyectadas(todas, historial.valor, semestre.valor.evals)).papa
   const aprobados = creditosAprobadosDelPlan(todas, historial.valor)
   const enCurso = todas.filter((x) => historial.valor[x.c]?.e === 'curso').reduce((a, x) => a + x.cr, 0)
-  const cupo = resumenCupo(todas, historial.valor)
+  const cupo = resumenCupo(todas, historial.valor, config.valor.ajusteCupo ?? 0)
   const proxima = proximaEvaluacion(todas, historial.valor, semestre.valor.evals, new Date())
 
   return (
@@ -43,7 +43,7 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
           <p className="text-xs text-tinta-2">UNAL Bogotá · 180 créditos del plan + 16 de nivelación</p>
         </div>
         <div className="ml-auto flex items-start gap-8">
-          <Kpis papa={resultadoPapa.papa} aprobados={aprobados} enCurso={enCurso} pendientes={180 - aprobados} margenCupo={cupo.margen} proxima={proxima ?? undefined} />
+          <Kpis papa={resultadoPapa.papa} aprobados={aprobados} enCurso={enCurso} pendientes={180 - aprobados} margenCupo={cupo.margen} cupoEstimado={!config.valor.cupoCalibrado} proxima={proxima ?? undefined} />
           <CuentaHeader />
         </div>
       </header>
@@ -52,7 +52,7 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
         <AvisoPapa real={resultadoPapa.papa} proyectado={papaProyectado} />
       </div>
       <div className="mt-3.5 empty:hidden">
-        <AvisoCupo cupo={cupo} />
+        <AvisoCupo cupo={cupo} calibrado={!!config.valor.cupoCalibrado} />
       </div>
 
       {usuario && (
