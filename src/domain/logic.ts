@@ -729,6 +729,26 @@ export function diasHasta(fechaISO: string, hoy: Date): number | null {
   return Math.round((objetivo.getTime() - referencia.getTime()) / 86400000)
 }
 
+/** La evaluación con fecha más cercana (hoy o después) de las asignaturas en curso, para el encabezado. */
+export function proximaEvaluacion(
+  catalogo: Asignatura[],
+  historial: Historial,
+  evaluacionesPorCodigo: Record<string, Evaluacion[]>,
+  hoy: Date,
+): { dias: number; texto: string } | null {
+  let mejor: { dias: number; texto: string } | null = null
+  for (const x of catalogo) {
+    if (historial[x.c]?.e !== 'curso') continue
+    for (const e of evaluacionesPorCodigo[x.c] ?? []) {
+      if (e.g != null) continue
+      const dias = diasHasta(e.f, hoy)
+      if (dias == null || dias < 0) continue
+      if (!mejor || dias < mejor.dias) mejor = { dias, texto: `${e.n || 'evaluación'} de ${x.n}${e.fuenteF === 'inferido' ? ' (fecha estimada)' : ''}` }
+    }
+  }
+  return mejor
+}
+
 // ---------- planeador: autollenar y nombres de periodo ----------
 
 /** '2026-1S' -> '2026-2S', '2026-2S' -> '2027-1S'. */
@@ -796,12 +816,14 @@ export function autoPlan(
   maxCreditosPorPeriodo: number,
 ): SemestrePlan[] {
   const plan: SemestrePlan[] = []
+  // Las que más atrasan primero: se calcula una vez, no en cada comparación del sort.
+  const atrasa = new Map(catalogo.map((x) => [x.c, descendientes(x.c, catalogo, overrides).size]))
   let guardia = 0
   while (guardia++ < 14) {
     const i = plan.length
     const nombre = siguienteNombrePeriodo(plan, historial)
     const candidatasPeriodo = candidatasParaPeriodo(catalogo, historial, plan, i, overrides).sort(
-      (a, b) => a.s - b.s || descendientes(b.c, catalogo, overrides).size - descendientes(a.c, catalogo, overrides).size,
+      (a, b) => a.s - b.s || atrasa.get(b.c)! - atrasa.get(a.c)!,
     )
 
     const creditosLE = creditosPorTipologia(catalogo, historial, plan).LE

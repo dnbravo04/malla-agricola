@@ -38,6 +38,7 @@ import {
   pesosValidos,
   prerrequisitos,
   profundidad,
+  proximaEvaluacion,
   proyeccion,
   puntosGraficaPapa,
   sePuedePlanear,
@@ -554,6 +555,19 @@ describe('diasHasta', () => {
 
   it('sin fecha, no hay dato', () => {
     expect(diasHasta('', hoy)).toBeNull()
+  })
+
+  it('proximaEvaluacion: la más cercana sin calificar, de hoy en adelante', () => {
+    const catalogo: Asignatura[] = [{ c: 'A', n: 'Cálculo', cr: 4, k: 'FO', s: 1, p: [] }]
+    const evals = {
+      A: [
+        { n: 'P1', w: 30, g: 3.0, f: '2026-09-13', fuenteF: 'confirmado' as const },
+        { n: 'P2', w: 30, g: null, f: '2026-09-10', fuenteF: 'confirmado' as const },
+        { n: 'P3', w: 40, g: null, f: '2026-09-20', fuenteF: 'confirmado' as const },
+      ],
+    }
+    expect(proximaEvaluacion(catalogo, { A: reg('curso', null) }, evals, hoy)).toEqual({ dias: 8, texto: 'P3 de Cálculo' })
+    expect(proximaEvaluacion(catalogo, {}, evals, hoy)).toBeNull()
   })
 })
 

@@ -11,6 +11,7 @@ import {
   creditosAprobadosDelPlan,
   notasProyectadas,
   papa,
+  proximaEvaluacion,
   resumenCupo,
 } from './domain/logic'
 import { Ajustes } from './features/ajustes'
@@ -32,6 +33,7 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
   const aprobados = creditosAprobadosDelPlan(todas, historial.valor)
   const enCurso = todas.filter((x) => historial.valor[x.c]?.e === 'curso').reduce((a, x) => a + x.cr, 0)
   const cupo = resumenCupo(todas, historial.valor)
+  const proxima = proximaEvaluacion(todas, historial.valor, semestre.valor.evals, new Date())
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 pb-16 pt-5">
@@ -41,7 +43,7 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
           <p className="text-xs text-tinta-2">UNAL Bogotá · 180 créditos del plan + 16 de nivelación</p>
         </div>
         <div className="ml-auto flex items-start gap-8">
-          <Kpis papa={resultadoPapa.papa} aprobados={aprobados} enCurso={enCurso} pendientes={180 - aprobados} margenCupo={cupo.margen} />
+          <Kpis papa={resultadoPapa.papa} aprobados={aprobados} enCurso={enCurso} pendientes={180 - aprobados} margenCupo={cupo.margen} proxima={proxima ?? undefined} />
           <CuentaHeader />
         </div>
       </header>

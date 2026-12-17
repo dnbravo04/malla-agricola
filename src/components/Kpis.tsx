@@ -17,7 +17,8 @@ interface KpisProps {
  * mismo tamaño no comunican nada).
  */
 export function Kpis({ papa, aprobados, enCurso, pendientes, margenCupo, proxima }: KpisProps) {
-  const principal = proxima ? { valor: `${proxima.dias} días`, etiqueta: proxima.texto } : { valor: fmt(papa), etiqueta: 'PAPA' }
+  const dias = proxima ? (proxima.dias === 0 ? 'hoy' : proxima.dias === 1 ? '1 día' : `${proxima.dias} días`) : ''
+  const principal = proxima ? { valor: dias, etiqueta: proxima.texto } : { valor: fmt(papa), etiqueta: 'PAPA' }
 
   return (
     <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
