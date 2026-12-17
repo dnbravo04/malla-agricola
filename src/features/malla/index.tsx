@@ -180,9 +180,9 @@ export function Malla() {
 
       {!hayVisibles && !dependeDe && AVISO_VACIO[filtro] && <p className="mb-2 text-sm text-oxido">{AVISO_VACIO[filtro]}</p>}
 
-      <div className="hidden gap-2 overflow-x-auto pb-2 lg:grid lg:grid-cols-11">
+      <div className="hidden gap-1.5 pb-2 lg:grid lg:grid-cols-[repeat(11,minmax(0,1fr))]">
         {semestres.map((s) => (
-          <div key={s} className="flex min-w-[118px] flex-col gap-1.5">
+          <div key={s} className="flex min-w-0 flex-col gap-1.5">
             <h3 className="flex justify-between border-b border-linea pb-1 text-xs text-tinta-2">
               <b className="font-semibold text-tinta">{ROMANOS[s]}</b>
               <span>{todas.filter((a) => a.s === s).reduce((a, x) => a + x.cr, 0) + (LE_SLOTS[s] ?? 0)} cr</span>
@@ -200,7 +200,7 @@ export function Malla() {
             )}
           </div>
         ))}
-        <div className="flex min-w-[118px] flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <h3 className="flex justify-between border-b border-linea pb-1 text-xs text-tinta-2">
             <b className="font-semibold text-tinta">Niv.</b>
             <span>16 cr</span>
