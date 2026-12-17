@@ -102,6 +102,8 @@ fun AjustesScreen(estado: EstadoApp, vm: AppViewModel, onIniciarSesion: () -> Un
             OutlinedButton(onClick = vm::cerrarSesion) { Text("Cerrar sesión") }
             Text("Al cerrar sesión vuelves al modo invitado; lo de tu cuenta no se borra.", fontSize = 12.sp, color = Paleta.tinta2)
         }
+
+        AjustesAvanzados(estado, vm, haySesion = u != null)
     }
 }
 

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mallaagricola.AppViewModel
 import app.mallaagricola.domain.Asignatura
+import app.mallaagricola.domain.Asistencia
 import app.mallaagricola.domain.CierreAsignatura
 import app.mallaagricola.domain.ClaseNecesidad
 import app.mallaagricola.domain.EstadoApp
@@ -74,7 +75,7 @@ fun SemestreScreen(estado: EstadoApp, catalogo: List<Asignatura>, vm: AppViewMod
             }
         }
         items(enCurso, key = { it.c }) { x ->
-            TarjetaEnCurso(x, estado.semestre.evals[x.c] ?: emptyList(), estado.config.metaPapa) { vm.guardarEvaluaciones(x.c, it) }
+            TarjetaEnCurso(x, estado.semestre.evals[x.c] ?: emptyList(), estado.semestre.asist[x.c], estado.config.metaPapa, { vm.guardarEvaluaciones(x.c, it) }) { vm.guardarAsistencia(x.c, it) }
         }
         item { Button(onClick = { cerrando = true }, modifier = Modifier.fillMaxWidth()) { Text("Cerrar semestre") } }
     }
@@ -83,8 +84,9 @@ fun SemestreScreen(estado: EstadoApp, catalogo: List<Asignatura>, vm: AppViewMod
 }
 
 @Composable
-private fun TarjetaEnCurso(x: Asignatura, evals: List<Evaluacion>, metaPapa: Double, guardar: (List<Evaluacion>) -> Unit) {
+private fun TarjetaEnCurso(x: Asignatura, evals: List<Evaluacion>, asistencia: Asistencia?, metaPapa: Double, guardar: (List<Evaluacion>) -> Unit, guardarAsistencia: (Asistencia?) -> Unit) {
     var editando by remember { mutableStateOf<Int?>(null) }
+    var leyendo by remember { mutableStateOf(false) }
     val p = proyeccion(evals, metaPapa)
     val r = p.resumen
 
@@ -104,7 +106,10 @@ private fun TarjetaEnCurso(x: Asignatura, evals: List<Evaluacion>, metaPapa: Dou
                     Text(fmtNota(e.g), fontWeight = FontWeight.Bold)
                 }
             }
-            OutlinedButton(onClick = { editando = evals.size }) { Text("Agregar evaluación") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { editando = evals.size }) { Text("Agregar evaluación") }
+                OutlinedButton(onClick = { leyendo = true }) { Text("Leer programa") }
+            }
 
             if (evals.isNotEmpty()) {
                 if (!pesosValidos(evals)) {
@@ -114,8 +119,11 @@ private fun TarjetaEnCurso(x: Asignatura, evals: List<Evaluacion>, metaPapa: Dou
                 Necesidad("3.0", p.notaRequerida3, r.pesoRestante)
                 Necesidad("tu meta de PAPA (${fmtNota(metaPapa)})", p.notaRequeridaMeta, r.pesoRestante)
             }
+            BloqueAsistencia(asistencia, guardarAsistencia)
         }
     }
+
+    if (leyendo) DialogoLectorPrograma(alConfirmar = { nuevas -> guardar(evals + nuevas); leyendo = false }, alCancelar = { leyendo = false })
 
     editando?.let { i ->
         DialogoEvaluacion(

@@ -7,8 +7,11 @@ import app.mallaagricola.domain.Historial
 import app.mallaagricola.domain.JsonApp
 import app.mallaagricola.domain.PlanDoc
 import app.mallaagricola.domain.Registro
+import app.mallaagricola.domain.Respaldo
+import app.mallaagricola.domain.vacio
 import app.mallaagricola.domain.SemestreDoc
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
@@ -36,6 +39,17 @@ class Almacen(private val dir: File) {
         if (antes.semestre != despues.semestre) escribir("semestre", SemestreDoc.serializer(), despues.semestre)
         if (antes.plan != despues.plan) escribir("plan", PlanDoc.serializer(), despues.plan)
         if (antes.catalogo != despues.catalogo) escribir("catalogo", CatalogoDoc.serializer(), despues.catalogo)
+    }
+
+    private val respaldosSerializer = ListSerializer(Respaldo.serializer())
+
+    /** Respaldos del modo invitado (los últimos `MAX_RESPALDOS`, el más nuevo primero), en `respaldos.json`. */
+    fun leerRespaldos(): List<Respaldo> = leer("respaldos", respaldosSerializer, emptyList())
+
+    /** Guarda una copia antes de sobrescribir. Un estado vacío no se respalda: no hay nada que proteger. */
+    fun guardarRespaldo(estado: EstadoApp, fecha: String) {
+        if (estado.vacio()) return
+        escribir("respaldos", respaldosSerializer, (listOf(Respaldo(fecha, estado)) + leerRespaldos()).take(MAX_RESPALDOS))
     }
 
     private fun <T> leer(clave: String, serializer: KSerializer<T>, vacio: T): T {
