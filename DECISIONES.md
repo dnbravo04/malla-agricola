@@ -128,7 +128,7 @@ Se revisó la interfaz con la skill ui-ux-pro-max. El generador de sistemas de d
 - **Contraste AA (4.5:1).** Medido: "En curso" 2.45:1, "Aprobada" 3.99:1, "inferido" 2.45:1, lo no disponible 2.30:1. Se añadieron variantes de texto (`brote-txt`, `sol-txt`, `plan-txt`, `piedra-txt`) y los colores base quedan para bordes, barras y fondos. Todos los pares de texto/fondo pasan 4.5:1, en claro y en oscuro.
 - **Modo oscuro** siguiendo el tema del sistema, con los mismos tokens (web: `prefers-color-scheme`; Android: `values-night` + `Paleta.oscuro`). La banda de arriba de Android es oscura en los dos temas.
 - **Foco visible** con anillo, `cursor: pointer`, transiciones de 150 ms y `prefers-reduced-motion` respetado (web).
-- **Objetivos táctiles de 44 px** en pantallas táctiles (de 64 controles medidos, 64 estaban por debajo de 40 px en móvil). Las pestañas pasaron de tres filas a una sola fila deslizable y fija arriba; los créditos por tipología van en dos columnas en móvil.
+- **Objetivos táctiles de 44 px** en pantallas táctiles (de 113 controles medidos en móvil, 64 estaban por debajo de 40 px). Las pestañas pasaron de tres filas a una sola fila deslizable y fija arriba; los créditos por tipología van en dos columnas en móvil.
 - **Android:** "En curso" era azul y "Disponible" amarillo, al revés que en la web; ahora coinciden.
 
 No se cambió ninguna regla de negocio. Pendiente: probar la app de Android en un teléfono o emulador (no se ha visto corriendo) y revisar los diálogos y formularios con TalkBack.
