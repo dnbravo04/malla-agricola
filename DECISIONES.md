@@ -98,3 +98,21 @@ Se revisaron las decisiones de las correcciones. Lo que se cambió y lo que se d
 - Una nivelación sin registro, o de una sola oportunidad ya reprobada, no bloquea lo que la pide, y no hay aviso aparte más que la etiqueta del prerrequisito.
 - Solo la definitiva se redondea (art. 30); las notas parciales se guardan tal cual.
 - Dos intentos de una misma asignatura en el mismo periodo se pisan: corregir una nota mal puesta es más común que tener dos intentos reales en un semestre.
+
+## App nativa de Android
+
+La web (PWA) sigue publicada y funcionando; la app nativa es un segundo cliente de los mismos datos, solo para Android y para un solo usuario (se instala con el APK, sin tiendas). Decidido con el usuario:
+
+**Kotlin + Jetpack Compose**, no Flutter ni Java con vistas XML. Es solo Android, el SDK y el JDK ya estaban instalados, y las notificaciones y el almacenamiento local son lo más directo en Kotlin. Flutter solo ganaba si se quisiera iOS o web, y no se quiere. Sin Hilt ni otro framework de inyección: `ViewModel` + `StateFlow` y nada más (misma filosofía que el resto del repo: poco código que se entienda).
+
+**Código en `android/`, dentro de este repo.** Comparte `DECISIONES.md`, `CLAUDE.md` y el esquema de Firestore con la web. Dos módulos de Gradle: `domain` (Kotlin/JVM puro, sin Android) y `app` (Compose). Separar el dominio permite correr sus pruebas con `gradlew :domain:test` en segundos, sin emulador, igual que `logic.test.ts` corre sin navegador.
+
+**El dominio se porta 1:1 desde `src/domain`, y las pruebas también.** `logic.ts` sigue siendo la referencia: `Logic.kt` conserva los mismos nombres y las mismas 12 reglas (un `describe` por regla → una clase de prueba por regla). Si una regla cambia, se cambia en los dos lados y se anota aquí. El catálogo (`Data.kt`) es copia de `data.ts`; hoy no se genera, se mantiene a mano.
+
+**El contrato entre web y app es la forma de los documentos de Firestore del Hito 2** (`usuarios/{uid}` para `config`, y `usuarios/{uid}/datos/{config|historial|semestre|plan|catalogo}`), sin cambios: la app lee y escribe lo mismo que la web, y por eso comparten datos con una sola cuenta. Hay que respetar lo ya decidido: los 4 documentos que no son `config` se reemplazan enteros, `historial` va envuelto bajo `est`, los `undefined` no se escriben.
+
+**Invitado local sin cuenta se mantiene** (decisión del usuario): las 5 secciones se guardan como JSON en el almacenamiento interno de la app (`kotlinx.serialization`, un archivo por sección; no Room, porque son documentos completos que se leen y se escriben enteros, no filas que se consultan), y al iniciar sesión se ofrece subirlas, nunca automático (igual que la web).
+
+**Primera versión: el núcleo.** Dominio completo con sus pruebas, más Malla, Notas y PAPA, y Semestre en curso. Planeador, Horario y fechas, y Optativas quedan para una segunda ronda; Ajustes crece solo lo que haga falta (cupo, meta de PAPA). La web sigue siendo la referencia de cómo debe verse cada pantalla.
+
+**Pendientes que dependen de registrar la app en Firebase** (se hacen después de que el núcleo funcione con datos locales, y con el visto bueno del usuario, porque crean una app en su proyecto): inicio de sesión con Google (Credential Manager + Firebase Auth, exige registrar el SHA-1 de la llave de firma), Firestore como almacenamiento con sesión (el caché sin conexión viene incluido), y notificaciones push (FCM nativo, reutilizando la colección `fcmTokens` y la Cloud Function existente).
