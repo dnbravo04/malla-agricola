@@ -625,13 +625,18 @@ export function avanzarPeriodo(periodo: string): string {
   return m[2] === '1' ? `${m[1]}-2S` : `${Number(m[1]) + 1}-1S`
 }
 
-/** Próximo periodo según el último periodo registrado en el historial (para el primer semestre nuevo del plan). */
-export function siguientePeriodoDesdeHistorial(historial: Historial): string {
+/** Último periodo que aparece en el historial (cualquier intento), o '' si no hay. */
+export function periodoMasReciente(historial: Historial): string {
   const periodos = Object.values(historial)
-    .map((r) => r.per)
+    .flatMap((r) => intentos(r).map((i) => i.per))
     .filter(Boolean)
     .sort()
-  return avanzarPeriodo(periodos[periodos.length - 1] ?? '2026-2S')
+  return periodos[periodos.length - 1] ?? ''
+}
+
+/** Próximo periodo según el último periodo registrado en el historial (para el primer semestre nuevo del plan). */
+export function siguientePeriodoDesdeHistorial(historial: Historial): string {
+  return avanzarPeriodo(periodoMasReciente(historial) || '2026-2S')
 }
 
 /** Nombre para el siguiente semestre que se agregue al plan (botón "+ semestre"). */

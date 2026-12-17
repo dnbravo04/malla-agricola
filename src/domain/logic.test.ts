@@ -29,6 +29,7 @@ import {
   fuentePrerrequisitos,
   papa,
   papaFinal,
+  periodoMasReciente,
   promedioAcademico,
   registrarIntento,
   perdidoPorFaltas,
@@ -172,6 +173,14 @@ describe('regla 2 — aprobadas por validación no tienen nota y no entran al PA
     expect(r.creditos).toBe(4)
     expect(r.papa).toBe(4.0)
   })
+  it('una validación por examen con nota sí entra al PAPA (art. 29)', () => {
+    const historial: Historial = {
+      ING: reg('aprobada', 4.5, { val: true }),
+      B: reg('aprobada', 4.0),
+    }
+    expect(papa(catalogo, historial).creditos).toBe(7)
+  })
+
 })
 
 describe('regla 3 — en curso no entra al PAPA real, sí al proyectado', () => {
@@ -528,6 +537,16 @@ describe('nombres de periodo', () => {
   it('siguienteNombrePeriodo usa el último periodo del plan si ya tiene algo', () => {
     const plan: SemestrePlan[] = [{ n: '2027-1S', c: [] }]
     expect(siguienteNombrePeriodo(plan, {})).toBe('2027-2S')
+  })
+
+  it('periodoMasReciente mira también los intentos previos', () => {
+    expect(periodoMasReciente({})).toBe('')
+    expect(
+      periodoMasReciente({
+        A: reg('aprobada', 4.0, { per: '2026-1S' }),
+        B: reg('curso', null, { per: '', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] }),
+      }),
+    ).toBe('2026-2S')
   })
 })
 

@@ -9,10 +9,14 @@ import {
   fuentePrerrequisitos,
   porCodigo,
   prerrequisitos,
+  estaAprobada,
+  periodoMasReciente,
   profundidad,
+  redondearNota,
   registrarIntento,
   sePuedePlanear,
   siguienteNombrePeriodo,
+  siguientePeriodoDesdeHistorial,
 } from '../../domain/logic'
 import type { EstadoAsignatura, Intento, Registro } from '../../domain/types'
 
@@ -43,19 +47,41 @@ function firmaRegistro(r: Registro | undefined): string {
   return r ? [r.e, r.g, r.per, r.val ? 1 : 0, r.previos?.length ?? 0].join('|') : '-'
 }
 
+const PERIODO = /^\d{4}-[12]S$/
+
 function FormularioRegistro({
   registro,
+  periodoReciente,
+  periodoSiguiente,
   botones,
   onGuardar,
 }: {
   registro: Registro | undefined
+  /** Último periodo registrado en el historial: se propone para una materia sin registro. */
+  periodoReciente: string
+  /** Periodo que sigue al último registrado: se propone al volver a cursar una cerrada. */
+  periodoSiguiente: string
   botones: ReactNode
   onGuardar: (v: ValoresFormulario) => void
 }) {
   const [estadoSel, setEstadoSel] = useState<'' | EstadoEditable>(registro?.e ?? '')
   const [validacion, setValidacion] = useState(!!registro?.val)
-  const [periodo, setPeriodo] = useState(registro?.per ?? '')
+  const [periodo, setPeriodo] = useState(registro?.per || periodoReciente)
   const [notaTexto, setNotaTexto] = useState(registro?.g != null ? String(registro.g) : '')
+
+  const cerradoAntes = registro && registro.e !== 'curso' && registro.per ? registro : null
+  const periodoValido = PERIODO.test(periodo)
+  const admiteValidacion = estadoSel === 'aprobada' || estadoSel === 'reprobada'
+  const nota = notaTexto === '' ? null : Number(notaTexto)
+  const notaValida = nota == null || (!Number.isNaN(nota) && nota >= 0 && nota <= 5)
+  const puedeGuardar = !estadoSel || (periodoValido && notaValida)
+
+  function cambiarEstado(nuevo: '' | EstadoEditable) {
+    setEstadoSel(nuevo)
+    if (nuevo !== 'aprobada' && nuevo !== 'reprobada') setValidacion(false)
+    // Volver a cursar una cerrada es un intento nuevo: se propone el periodo siguiente para no pisar el viejo.
+    if (cerradoAntes && nuevo === 'curso' && periodo === cerradoAntes.per) setPeriodo(periodoSiguiente)
+  }
 
   return (
     <div className="grid flex-none grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-2 text-sm lg:w-[320px]">
@@ -63,10 +89,10 @@ function FormularioRegistro({
       <select
         id="d-estado"
         value={estadoSel}
-        onChange={(e) => setEstadoSel(e.target.value as '' | EstadoEditable)}
+        onChange={(e) => cambiarEstado(e.target.value as '' | EstadoEditable)}
         className="rounded border border-linea bg-white px-1.5 py-1"
       >
-        <option value="">Sin cursar</option>
+        <option value="">{registro?.previos?.length ? 'Sin cursar (borra este intento)' : 'Sin cursar'}</option>
         <option value="curso">En curso</option>
         <option value="aprobada">Aprobada</option>
         <option value="reprobada">Reprobada</option>
@@ -80,10 +106,11 @@ function FormularioRegistro({
         step={0.1}
         min={0}
         max={5}
-        placeholder="0.0 – 5.0"
+        placeholder={validacion ? 'vacía si no tiene nota' : '0.0 – 5.0'}
         value={notaTexto}
+        disabled={!estadoSel || estadoSel === 'curso' || estadoSel === 'cancelada'}
         onChange={(e) => setNotaTexto(e.target.value)}
-        className="rounded border border-linea px-1.5 py-1"
+        className={`rounded border px-1.5 py-1 disabled:bg-papel-2 ${notaValida ? 'border-linea' : 'border-oxido'}`}
       />
 
       <label htmlFor="d-periodo">Periodo</label>
@@ -91,18 +118,41 @@ function FormularioRegistro({
         id="d-periodo"
         placeholder="2026-2S"
         value={periodo}
-        onChange={(e) => setPeriodo(e.target.value)}
-        className="rounded border border-linea px-1.5 py-1"
+        disabled={!estadoSel}
+        onChange={(e) => setPeriodo(e.target.value.trim().toUpperCase())}
+        className={`rounded border px-1.5 py-1 disabled:bg-papel-2 ${periodoValido || !estadoSel ? 'border-linea' : 'border-oxido'}`}
       />
+      {estadoSel && !periodoValido && <p className="col-span-2 -mt-1 text-xs text-oxido">Formato: 2026-1S o 2026-2S.</p>}
+      {estadoSel && periodoValido && cerradoAntes && periodo !== cerradoAntes.per && (
+        <p className="col-span-2 -mt-1 text-xs text-tinta-2">
+          Se guarda como un intento nuevo; el de {cerradoAntes.per} ({cerradoAntes.e}) sigue contando en el PAPA y el cupo.
+        </p>
+      )}
 
-      <label htmlFor="d-val">Validación (sin nota)</label>
-      <input id="d-val" type="checkbox" checked={validacion} onChange={(e) => setValidacion(e.target.checked)} className="w-auto justify-self-start" />
+      <label htmlFor="d-val" title="Validación por suficiencia o por examen (art. 29)">
+        Validación
+      </label>
+      <input
+        id="d-val"
+        type="checkbox"
+        checked={validacion}
+        disabled={!admiteValidacion}
+        onChange={(e) => setValidacion(e.target.checked)}
+        className="w-auto justify-self-start"
+      />
+      {validacion && (
+        <p className="col-span-2 -mt-1 text-xs text-tinta-2">
+          Con nota (validación por examen, art. 29) entra al PAPA como cualquier definitiva. Sin nota (p. ej. Inglés por
+          suficiencia, que el SIA muestra como APROBADA) no entra al promedio.
+        </p>
+      )}
 
       <div className="col-span-2 flex flex-wrap gap-1.5">
         <button
           type="button"
+          disabled={!puedeGuardar}
           onClick={() => onGuardar({ estadoSel, notaTexto, periodo, validacion })}
-          className="rounded-md border border-tinta bg-tinta px-3 py-1.5 text-papel"
+          className="rounded-md border border-tinta bg-tinta px-3 py-1.5 text-papel disabled:opacity-50"
         >
           Guardar
         </button>
@@ -141,12 +191,11 @@ export function Detalle({ codigo }: { codigo: string }) {
       mostrarToast('Guardado')
       return
     }
-    const gg = notaTexto === '' ? null : Math.max(0, Math.min(5, Number(notaTexto)))
-    let ee: EstadoEditable = estadoSel
-    if (gg != null && !validacion && estadoSel !== 'curso') {
-      ee = gg >= 3 ? 'aprobada' : 'reprobada'
-    }
-    const nuevo: Intento = { e: ee, g: validacion ? null : gg, per: periodo }
+    const cerrada = estadoSel === 'aprobada' || estadoSel === 'reprobada'
+    // Art. 30: la definitiva se guarda en unidades y décimas. En curso o cancelada no lleva nota.
+    const gg = !cerrada || notaTexto === '' ? null : redondearNota(Math.max(0, Math.min(5, Number(notaTexto))))
+    const ee: EstadoEditable = gg != null ? (estaAprobada(gg) ? 'aprobada' : 'reprobada') : estadoSel
+    const nuevo: Intento = { e: ee, g: gg, per: periodo }
     if (validacion) nuevo.val = true
     historial.set((prev) => ({ ...prev, [codigo]: registrarIntento(prev[codigo], nuevo)! }))
     // Solo sale del plan si ya no hay que cursarla; una reprobada o cancelada se queda para repetirla.
@@ -257,6 +306,8 @@ export function Detalle({ codigo }: { codigo: string }) {
       <FormularioRegistro
         key={`${codigo}|${firmaRegistro(registro)}`}
         registro={registro}
+        periodoReciente={periodoMasReciente(historial.valor)}
+        periodoSiguiente={siguientePeriodoDesdeHistorial(historial.valor)}
         botones={
           <>
             {sePuedePlanear(registro) && (registro || x.s > 0) && (
