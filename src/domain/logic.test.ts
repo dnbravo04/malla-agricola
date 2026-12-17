@@ -446,7 +446,7 @@ describe('regla 10 — cupo de créditos (art. 11, 12, 16)', () => {
     expect(sin.margen).toBe(0)
   })
 
-  it('los datos reales: Mat. básicas 2.8 y Cálculo + Química 2.3 → 11 créditos perdidos', () => {
+  it('los datos reales: Mat. básicas 2.8 (una sola oportunidad) y Cálculo + Química 2.3', () => {
     const real: Historial = {
       '1000001': reg('reprobada', 2.8, { per: '2026-1S' }),
       '1000004': reg('reprobada', 2.3, { per: '2026-2S' }),
@@ -454,7 +454,8 @@ describe('regla 10 — cupo de créditos (art. 11, 12, 16)', () => {
     }
     const r = resumenCupo(BASE, real)
     expect(r.consumidos).toBe(11)
-    expect(r.margen).toBe(r.adicional - 11)
+    // Matemáticas básicas no se repite: sus 4 créditos dejan de estar por inscribir; se pierden los 7 de Cálculo y Química
+    expect(r.margen).toBe(r.adicional - 7)
   })
 })
 
@@ -673,10 +674,20 @@ describe('planeador: las reprobadas y canceladas se vuelven a planear', () => {
       '1000004': reg('reprobada', 2.3, { per: '2026-2S' }),
       '1000024': reg('reprobada', 2.3, { per: '2026-2S' }),
     }
-    const plan = autoPlan(BASE, real, {}, 18).flatMap((s) => s.c)
-    expect(plan).toContain('1000001')
-    expect(plan).toContain('1000004')
-    expect(plan).toContain('1000024')
+    const plan = autoPlan(BASE, real, {}, 18)
+    const codigos = plan.flatMap((s) => s.c)
+    expect(codigos).not.toContain('1000001') // una sola oportunidad
+    expect(plan[0].c).toContain('1000004') // y no bloquea Cálculo: va en el primer periodo
+    expect(codigos).toContain('1000024')
+  })
+
+  it('una de una sola oportunidad ya reprobada no se vuelve a planear ni bloquea lo que la pide', () => {
+    const mb = BASE.find((x) => x.c === '1000001')!
+    const calculo = BASE.find((x) => x.c === '1000004')!
+    const h: Historial = { '1000001': reg('reprobada', 2.8) }
+    expect(sePuedePlanear(h['1000001'], mb)).toBe(false)
+    expect(estadoAsignatura(calculo, h, BASE, {})).toBe('disponible')
+    expect(creditosPorTipologia(BASE, h, [{ n: 'P', c: ['1000001'] }]).NIV.planeados).toBe(0)
   })
 
   it('la nivelación planeada no cuenta para los créditos acumulados del plan', () => {

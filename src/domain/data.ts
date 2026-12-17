@@ -115,8 +115,9 @@ export const BASE: Asignatura[] = [
     k: 'NIV',
     s: 0,
     p: [],
+    unicaVez: true,
     nota:
-      'No se puede homologar, convalidar ni dar por equivalente (Circular 04 de 2013 de la Vicerrectoría Académica) y, por ser de nivelación, no se puede cancelar. Ni el Acuerdo 008 de 2008 ni el 030 de 2016 dicen que no se pueda repetir: confírmalo con la coordinación curricular.',
+      'Una sola oportunidad: si se reprueba, la nota queda y no se vuelve a cursar (confirmado por el estudiante; el Acuerdo 008 y el 030 no lo dicen). Tampoco se homologa, convalida ni da por equivalente (Circular 04 de 2013) ni se cancela.',
   },
   { c: '1000044', n: 'Inglés I', cr: 3, k: 'NIV', s: 0, p: [] },
   { c: '1000045', n: 'Inglés II', cr: 3, k: 'NIV', s: 0, p: [] },
