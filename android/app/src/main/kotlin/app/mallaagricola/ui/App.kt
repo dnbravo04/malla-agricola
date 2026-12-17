@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -19,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mallaagricola.Origen
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -36,7 +38,7 @@ import app.mallaagricola.domain.papa
 import app.mallaagricola.domain.resumenCupo
 import java.time.LocalDate
 
-private val PESTANAS = listOf("Malla" to "▦", "Semestre" to "✎", "Notas" to "★", "Ajustes" to "⚙")
+private val PESTANAS = listOf("Malla" to "▦", "Semestre" to "✎", "Plan" to "➜", "Notas" to "★", "Ajustes" to "⚙")
 
 @Composable
 fun App(estado: EstadoApp, vm: AppViewModel, onIniciarSesion: () -> Unit) {
@@ -76,8 +78,16 @@ fun App(estado: EstadoApp, vm: AppViewModel, onIniciarSesion: () -> Unit) {
             }
             when (pestana) {
                 0 -> MallaScreen(estado, catalogo, vm)
-                1 -> SemestreScreen(estado, catalogo, vm, hoy)
-                2 -> NotasScreen(estado, catalogo, cupo, calibrado)
+                1 -> {
+                    var vistaHorario by rememberSaveable { mutableStateOf(false) }
+                    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !vistaHorario, onClick = { vistaHorario = false }, label = { Text("Evaluaciones") })
+                        FilterChip(selected = vistaHorario, onClick = { vistaHorario = true }, label = { Text("Horario y fechas") })
+                    }
+                    if (vistaHorario) HorarioScreen(estado, catalogo, vm, hoy) else SemestreScreen(estado, catalogo, vm, hoy)
+                }
+                2 -> PlaneadorScreen(estado, catalogo, vm)
+                3 -> NotasScreen(estado, catalogo, cupo, calibrado)
                 else -> AjustesScreen(estado, vm, onIniciarSesion)
             }
         }
