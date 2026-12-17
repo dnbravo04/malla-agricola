@@ -3,13 +3,15 @@ import { useDraftValue } from '../../components/useDraftValue'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
 import { CATALOGO_INICIAL, CONFIG_INICIAL, HISTORIAL_INICIAL, PLAN_INICIAL, SEMESTRE_INICIAL } from '../../domain/documentos'
-import { catalogoCompleto, creditosDisponibles, creditosPendientesPorAprobar, fuentePrerrequisitos, porCodigo, prerrequisitos } from '../../domain/logic'
+import { catalogoCompleto, fuentePrerrequisitos, porCodigo, prerrequisitos, resumenCupo } from '../../domain/logic'
 import { historialACsv, historialAMarkdown } from '../../domain/exportadores'
 import { importarRespaldoPrototipo } from '../../domain/importador'
 import type { Componente } from '../../domain/types'
 import { useAuth } from '../../lib/AuthContext'
 import { useAppState } from '../../storage/AppStateContext'
 import { borrarDatosLocales } from '../../storage/idb'
+import type { DatosLocales } from '../../storage/migracion'
+import { guardarRespaldo, leerRespaldo } from '../../storage/respaldo'
 import { NotificacionesToggle } from './NotificacionesToggle'
 
 export function Ajustes() {
@@ -23,8 +25,7 @@ export function Ajustes() {
   const disp = useDraftValue(String(config.valor.disp), (v) => config.set((p) => ({ ...p, disp: Number(v) || 0 })))
   const metaPapa = useDraftValue(String(config.valor.metaPapa), (v) => config.set((p) => ({ ...p, metaPapa: Number(v) || 4.3 })))
 
-  const pendientes = creditosPendientesPorAprobar(todas, historial.valor)
-  const disponiblesCalculado = creditosDisponibles(config.valor.cupo + config.valor.adic, pendientes)
+  const rc = resumenCupo(todas, historial.valor)
 
   const [nombre, setNombre] = useState('')
   const [codigo, setCodigo] = useState('')
@@ -94,7 +95,53 @@ export function Ajustes() {
     )
   }
 
-  function importarPrototipo() {
+  const uid = usuario?.uid ?? null
+
+  function estadoActual(): DatosLocales {
+    return { config: config.valor, historial: historial.valor, semestre: semestre.valor, plan: plan.valor, catalogo: catalogo.valor }
+  }
+
+  function reemplazarTodo(d: DatosLocales) {
+    config.set(() => d.config)
+    historial.set(() => d.historial)
+    semestre.set(() => d.semestre)
+    plan.set(() => d.plan)
+    catalogo.set(() => d.catalogo)
+  }
+
+  async function borrarTodo() {
+    if (!confirm('¿Borrar todo y volver a empezar? Antes se guarda un respaldo que puedes restaurar.')) return
+    await guardarRespaldo(uid, estadoActual())
+    reemplazarTodo({
+      config: CONFIG_INICIAL,
+      historial: HISTORIAL_INICIAL,
+      semestre: SEMESTRE_INICIAL,
+      plan: PLAN_INICIAL,
+      catalogo: CATALOGO_INICIAL,
+    })
+    mostrarToast('Borrado. Hay un respaldo de lo anterior.')
+  }
+
+  async function restaurarRespaldo() {
+    let respaldo
+    try {
+      respaldo = await leerRespaldo(uid)
+    } catch {
+      mostrarToast('No se pudo leer el respaldo — revisa tu conexión')
+      return
+    }
+    if (!respaldo) {
+      mostrarToast('Todavía no hay ningún respaldo')
+      return
+    }
+    const fecha = new Date(respaldo.fecha).toLocaleString('es-CO')
+    if (!confirm(`¿Restaurar el respaldo del ${fecha}? Lo que tienes ahora pasa a ser el respaldo (puedes volver a cambiarlos).`)) return
+    await guardarRespaldo(uid, estadoActual())
+    reemplazarTodo(respaldo.datos)
+    mostrarToast('Respaldo restaurado')
+  }
+
+  async function importarPrototipo() {
     let datos: unknown
     try {
       datos = JSON.parse(json)
@@ -107,12 +154,9 @@ export function Ajustes() {
       mostrarToast(r.error)
       return
     }
-    config.set(() => r.datos.config)
-    historial.set(() => r.datos.historial)
-    semestre.set(() => r.datos.semestre)
-    plan.set(() => r.datos.plan)
-    catalogo.set(() => r.datos.catalogo)
-    mostrarToast('Respaldo cargado')
+    await guardarRespaldo(uid, estadoActual())
+    reemplazarTodo(r.datos)
+    mostrarToast('Respaldo cargado. Lo que había quedó como respaldo anterior.')
   }
 
   return (
@@ -141,15 +185,44 @@ export function Ajustes() {
       <div className="rounded-lg border border-linea bg-blanco p-3.5">
         <h2 className="text-base font-semibold">Cupo de créditos</h2>
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Campo label="Cupo total" draft={cupo} />
-          <Campo label="Créditos adicionales" draft={adic} />
+          <Campo label="Cupo total según SIA (referencia)" draft={cupo} />
+          <Campo label="Adicionales según SIA (referencia)" draft={adic} />
           <Campo label="Disponibles según SIA (referencia)" draft={disp} />
           <Campo label="Meta de PAPA" draft={metaPapa} step={0.1} />
         </div>
+        <table className="mt-3 text-sm">
+          <tbody>
+            <tr>
+              <td className="pr-4">Cupo (180 + adicional + 16 de nivelación)</td>
+              <td className="text-right font-semibold">{rc.cupo}</td>
+            </tr>
+            <tr>
+              <td className="pr-4 text-tinta-2">· adicional ganado (2 por crédito aprobado, tope 80)</td>
+              <td className="text-right">{rc.adicional}</td>
+            </tr>
+            <tr>
+              <td className="pr-4">Inscritos en todos los intentos</td>
+              <td className="text-right">− {rc.consumidos}</td>
+            </tr>
+            <tr>
+              <td className="pr-4">Disponibles</td>
+              <td className="text-right font-semibold">{rc.cupo - rc.consumidos}</td>
+            </tr>
+            <tr>
+              <td className="pr-4">Falta por inscribir para graduarte</td>
+              <td className="text-right">− {rc.porInscribir}</td>
+            </tr>
+            <tr className="border-t border-papel-2">
+              <td className="pr-4">Margen</td>
+              <td className={`text-right font-semibold ${rc.margen < 0 ? 'text-oxido' : ''}`}>{rc.margen}</td>
+            </tr>
+          </tbody>
+        </table>
         <p className="mt-2 text-xs text-tinta-2">
-          Esta app calcula <b>{disponiblesCalculado}</b> créditos disponibles (cupo + adicionales − pendientes por
-          aprobar, contando reprobadas/canceladas). "Disponibles según SIA" es solo una referencia que copias tú — si se
-          alejan mucho, revisa tu historial de intentos, que esta app no reconstruye completo (ver DECISIONES.md).
+          Calculado con el Acuerdo 008 de 2008: art. 11 (cupo), 12 y 29 (lo inscrito y lo validado se descuenta), 16 (una
+          cancelación descuenta salvo que fuera antes de terminar la 2.ª semana o autorizada: márcala en la Malla). No
+          aplica el parágrafo 2 del art. 29 (validación tras reprobar, solo descuenta el 50%). Las cifras del SIA quedan
+          como referencia para comparar: si no coinciden, revisa el historial de intentos de cada asignatura.
         </p>
       </div>
 
@@ -246,10 +319,14 @@ export function Ajustes() {
           </div>
           <div>
             <label className="mb-0.5 block text-xs text-tinta-2">
-              Prerrequisitos (códigos separados por coma; vacío = ninguno){' '}
+              Prerrequisitos (códigos separados por coma; A|B = A o B; vacío = ninguno){' '}
               {codigoSeleccionado && (
                 <span className="text-sol">
-                  {fuentePrerrequisitos(codigoSeleccionado, catalogo.valor.pre) === 'inferido' ? '· inferido' : '· confirmado por ti'}
+                  {codigoSeleccionado in catalogo.valor.pre
+                    ? '· editados por ti'
+                    : asignaturaSel && fuentePrerrequisitos(asignaturaSel, catalogo.valor.pre) === 'inferido'
+                      ? '· inferido'
+                      : '· según el Acuerdo 030 de 2016'}
                 </span>
               )}
             </label>
@@ -284,24 +361,18 @@ export function Ajustes() {
           <button type="button" onClick={importarPrototipo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
             Cargar el JSON de abajo
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!confirm('¿Borrar todo y volver a empezar?')) return
-              config.set(() => CONFIG_INICIAL)
-              historial.set(() => HISTORIAL_INICIAL)
-              semestre.set(() => SEMESTRE_INICIAL)
-              plan.set(() => PLAN_INICIAL)
-              catalogo.set(() => CATALOGO_INICIAL)
-            }}
-            className="rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido"
-          >
+          <button type="button" onClick={restaurarRespaldo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+            Restaurar el respaldo anterior
+          </button>
+          <button type="button" onClick={borrarTodo} className="rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido">
             Borrar todo
           </button>
         </div>
         <p className="mt-2 text-xs text-tinta-2">
           "Cargar" acepta tanto un respaldo de esta app como el JSON exportado del prototipo original — las fechas y
-          días que traiga quedan marcados como inferidos, nunca se asume que ya estaban confirmados.
+          días del prototipo quedan marcados como inferidos. Antes de "Cargar" y de "Borrar todo" se guarda
+          automáticamente un respaldo de lo que había ({usuario ? 'en tu cuenta' : 'en este dispositivo'}); "Restaurar"
+          lo intercambia con lo actual.
         </p>
         <textarea
           value={json}

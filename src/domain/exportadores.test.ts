@@ -38,6 +38,18 @@ describe('historialACsv', () => {
   })
 })
 
+describe('intentos', () => {
+  it('una reprobada que luego se aprobó sale en dos filas', () => {
+    const h: Historial = {
+      B: { e: 'aprobada', g: 3.6, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] },
+    }
+    const lineas = historialACsv(catalogo, h).split('\n')
+    expect(lineas).toHaveLength(3)
+    expect(lineas[1]).toContain('2026-2S,Reprobada,2.3')
+    expect(lineas[2]).toContain('2027-1S,Aprobada,3.6')
+  })
+})
+
 describe('historialAMarkdown', () => {
   it('arma una tabla Markdown válida (encabezado + separador + filas)', () => {
     const md = historialAMarkdown(catalogo, historial)

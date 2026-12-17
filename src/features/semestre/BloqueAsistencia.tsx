@@ -102,10 +102,10 @@ export function BloqueAsistencia({
           onKeyDown={lim.onKeyDown}
           className="w-12 rounded border border-linea px-1 py-0.5 text-right"
         />
-        %
+        % <span title="Acuerdo 008 de 2008, art. 22">(según el programa de la asignatura; 20% es solo el valor por defecto)</span>
       </div>
 
-      {perdida && <p className="mt-1 text-xs text-oxido">Ya te pasaste del tope: la nota final queda en 0.0 sin importar tus notas.</p>}
+      {perdida && <p className="mt-1 text-xs text-oxido">Ya te pasaste del tope de ausencias del programa: la nota final queda en 0.0 sin importar tus notas (art. 32).</p>}
       {!perdida && quedan <= 2 && <p className="mt-1 text-xs text-oxido">Te quedan {quedan} faltas antes de perder el curso por asistencia.</p>}
       {!perdida && quedan > 2 && <p className="mt-1 text-xs text-tinta-2">Te quedan {quedan} faltas.</p>}
       {asistencia.nota && <p className="mt-1 text-xs text-tinta-2">{asistencia.nota}</p>}

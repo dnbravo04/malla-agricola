@@ -5,10 +5,14 @@ import { LE_SLOTS } from '../../domain/data'
 import {
   ancestros,
   catalogoCompleto,
+  cumpleRequisitos,
   descendientes,
   estadoAsignatura,
+  nivelacionNoAsignada,
   prerrequisitos,
   resumenEvaluaciones,
+  redondearNota,
+  sePuedePlanear,
 } from '../../domain/logic'
 import type { Asignatura, EstadoAsignatura } from '../../domain/types'
 import { useAppState } from '../../storage/AppStateContext'
@@ -47,30 +51,32 @@ export function Malla() {
 
   const enPlan = (codigo: string) => plan.valor.plan.some((s) => s.c.includes(codigo))
 
+  // Se calcula una vez por render: cada llamada a descendientes recorre todo el catálogo.
+  const descPorCodigo = new Map(todas.map((x) => [x.c, descendientes(x.c, todas, overrides)]))
+  const desc = (codigo: string) => descPorCodigo.get(codigo) ?? new Set<string>()
+
   function pasaFiltro(x: Asignatura, estado: EstadoAsignatura): boolean {
-    if (dependeDe) {
-      const desc = descendientes(dependeDe, todas, overrides)
-      return desc.has(x.c) || x.c === dependeDe
-    }
+    if (dependeDe) return desc(dependeDe).has(x.c) || x.c === dependeDe
     if (filtro === 'todas') return true
     if (filtro === 'F') return x.k === 'FO' || x.k === 'FOpt'
     if (filtro === 'D') return x.k === 'DO' || x.k === 'DOpt' || x.k === 'TG'
     if (filtro === 'plan') return enPlan(x.c)
     if (filtro === 'proximo') {
-      if (historial.valor[x.c]) return false
+      if (!sePuedePlanear(historial.valor[x.c]) || (!historial.valor[x.c] && x.s === 0)) return false
       const reqs = prerrequisitos(x, overrides)
-      const okAhoraOEnCurso = reqs.every((p) => {
+      const libre = (p: string) => nivelacionNoAsignada(p, todas, historial.valor)
+      const okAhoraOEnCurso = cumpleRequisitos(reqs, (p) => {
         const e = historial.valor[p]?.e
-        return e === 'aprobada' || e === 'curso'
+        return e === 'aprobada' || e === 'curso' || libre(p)
       })
-      const yaDisponible = reqs.every((p) => historial.valor[p]?.e === 'aprobada')
+      const yaDisponible = cumpleRequisitos(reqs, (p) => historial.valor[p]?.e === 'aprobada' || libre(p))
       return okAhoraOEnCurso && !yaDisponible
     }
     return estado === filtro
   }
 
   const abiertoAncestros = abierto ? ancestros(abierto, todas, overrides) : null
-  const abiertoDescendientes = abierto ? descendientes(abierto, todas, overrides) : null
+  const abiertoDescendientes = abierto ? desc(abierto) : null
 
   function resaltadoDe(codigo: string): Resaltado | undefined {
     if (!abierto) return undefined
@@ -82,11 +88,11 @@ export function Malla() {
 
   function etiquetaDe(x: Asignatura, estado: EstadoAsignatura): string {
     const d = historial.valor[x.c]
+    if (d?.g != null) return redondearNota(d.g).toFixed(1)
     if (d?.val) return 'suf.'
-    if (d?.g != null) return d.g.toFixed(1)
     if (estado === 'curso') {
       const resumen = resumenEvaluaciones(semestre.valor.evals[x.c] ?? [])
-      return resumen.promedioEvaluado != null ? `~${resumen.promedioEvaluado.toFixed(1)}` : 'en curso'
+      return resumen.promedioEvaluado != null ? `~${redondearNota(resumen.promedioEvaluado).toFixed(1)}` : 'en curso'
     }
     const indicePlan = plan.valor.plan.findIndex((s) => s.c.includes(x.c))
     if (indicePlan >= 0) return plan.valor.plan[indicePlan].n
@@ -105,7 +111,7 @@ export function Malla() {
         etiqueta={etiquetaDe(x, estado)}
         atenuada={!pasaFiltro(x, estado)}
         resaltado={resaltadoDe(x.c)}
-        enPlan={enPlan(x.c) && !historial.valor[x.c]}
+        enPlan={enPlan(x.c) && sePuedePlanear(historial.valor[x.c])}
         onClick={() => setAbierto(abierto === x.c ? null : x.c)}
       />
     )
@@ -115,8 +121,8 @@ export function Malla() {
   const nivelacion = todas.filter((a) => a.s === 0)
 
   const opcionesDep = todas
-    .filter((x) => x.s > 0 && descendientes(x.c, todas, overrides).size > 0)
-    .sort((a, b) => descendientes(b.c, todas, overrides).size - descendientes(a.c, todas, overrides).size)
+    .filter((x) => desc(x.c).size > 0)
+    .sort((a, b) => desc(b.c).size - desc(a.c).size)
 
   const hayVisibles = todas.some((x) => x.s > 0 && pasaFiltro(x, estadoAsignatura(x, historial.valor, todas, overrides)))
 
@@ -149,7 +155,7 @@ export function Malla() {
           <option value="">—</option>
           {opcionesDep.map((x) => (
             <option key={x.c} value={x.c}>
-              {x.n} ({descendientes(x.c, todas, overrides).size})
+              {x.n} ({desc(x.c).size})
             </option>
           ))}
         </select>
@@ -178,9 +184,9 @@ export function Malla() {
 
       {!hayVisibles && !dependeDe && AVISO_VACIO[filtro] && <p className="mb-2 text-sm text-oxido">{AVISO_VACIO[filtro]}</p>}
 
-      <div className="hidden gap-2 overflow-x-auto pb-2 lg:grid lg:grid-cols-11">
+      <div className="hidden gap-1.5 pb-2 lg:grid lg:grid-cols-[repeat(11,minmax(0,1fr))]">
         {semestres.map((s) => (
-          <div key={s} className="flex min-w-[118px] flex-col gap-1.5">
+          <div key={s} className="flex min-w-0 flex-col gap-1.5">
             <h3 className="flex justify-between border-b border-linea pb-1 text-xs text-tinta-2">
               <b className="font-semibold text-tinta">{ROMANOS[s]}</b>
               <span>{todas.filter((a) => a.s === s).reduce((a, x) => a + x.cr, 0) + (LE_SLOTS[s] ?? 0)} cr</span>
@@ -198,7 +204,7 @@ export function Malla() {
             )}
           </div>
         ))}
-        <div className="flex min-w-[118px] flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <h3 className="flex justify-between border-b border-linea pb-1 text-xs text-tinta-2">
             <b className="font-semibold text-tinta">Niv.</b>
             <span>16 cr</span>
@@ -221,7 +227,7 @@ export function Malla() {
       </div>
 
       <DetailPanel abierto={abierto != null} onCerrar={() => setAbierto(null)}>
-        {abierto && <Detalle codigo={abierto} />}
+        {abierto && <Detalle key={abierto} codigo={abierto} />}
       </DetailPanel>
     </section>
   )

@@ -6,27 +6,27 @@ Filosofía: poco código que se entienda, no arquitectura elegante. Si dudas ent
 
 ## Las 12 reglas de negocio (`src/domain/logic.ts`, probadas en `logic.test.ts`)
 
-1. **PAPA** = Σ(nota×créditos)/Σ(créditos) sobre aprobadas y reprobadas con nota numérica. Las reprobadas cuentan y arrastran el promedio.
-2. Aprobadas por **validación por suficiencia** no tienen nota y no entran al PAPA ni al denominador.
+1. **PAPA** (art. 42 del Acuerdo 008) = Σ(nota×créditos)/Σ(créditos) sobre las definitivas de **todos los intentos** (`Registro.previos` + el actual), aprobadas y reprobadas. El **promedio académico** (art. 41, `promedioAcademico`) usa solo la última definitiva de cada asignatura. Un intento cerrado de otro periodo pasa a `previos` con `registrarIntento`.
+2. **Validaciones** (art. 29): sin nota (suficiencia, p. ej. Inglés) no entran al PAPA ni al denominador; con nota (validación por examen) entran como cualquier definitiva.
 3. Asignaturas **en curso** no entran al PAPA real, sí a un PAPA proyectado aparte (con el promedio de lo ya evaluado).
 4. **Nivelación** cuenta en el PAPA pero no en los 180 créditos del plan. Dos contadores: `creditosAprobadosDelPlan` (180, sin nivelación) y `creditosTotalesEstudiante` (196, con nivelación).
-5. Aprobado = nota **≥ 3.0**.
-6. Proyección de una asignatura en curso: promedio de lo evaluado, y nota necesaria para cerrar en un objetivo (3.0 o la meta de PAPA). Si da > 5.0 ya no alcanza; si da ≤ 0 ya está asegurado.
+5. Aprobado = definitiva **≥ 3.0 redondeada** a una décima (art. 30: la centésima ≥ 5 sube, `redondearNota`); 2.95 exacto ya aprueba.
+6. Proyección de una asignatura en curso: promedio de lo evaluado, y nota necesaria para cerrar en un objetivo (3.0 o la meta de PAPA). La nota necesaria apunta a la definitiva redondeada (`minimoExacto`). Si da > 5.0 ya no alcanza; si da ≤ 0 ya está asegurado.
 7. Los pesos de las evaluaciones deberían sumar 100; si no, se **advierte, no se bloquea**.
-8. Estado de una asignatura: la del historial si hay registro (`aprobada`/`reprobada`/`curso`/`cancelada`); si no, `disponible` si cumple prerrequisitos (y el mínimo de créditos si aplica), si no `bloqueada`.
-9. Asistencia: faltas máximas = `floor(sesiones × tope% / 100)`. Pasarse implica nota final 0.0. Tope institucional 20%, editable por asignatura (algunas exigen más, p. ej. 15%).
-10. Cupo de créditos: disponibles = cupo total − créditos pendientes por aprobar. Cada reprobada o cancelada consume cupo aparte del avance normal. Limitación conocida: no se reconstruye el historial completo de intentos (ver DECISIONES.md).
-11. Créditos exigidos por tipología (`EXIGIDOS` en `data.ts`): FO 49, FOpt 10, DO 76, DOpt 9, LE 36, TG 6 (total 180) + NIV 16 aparte.
-12. Planeación: al validar el periodo `i` de un plan, se asume aprobado todo lo de los periodos anteriores del plan más lo aprobado/en curso hoy. Se marca inválido lo que no cumpla prerrequisitos en ese orden, y se avisa si un periodo excede el tope de créditos.
+8. Estado de una asignatura: la del historial si hay registro (`aprobada`/`reprobada`/`curso`/`cancelada`); si no, `disponible` si cumple prerrequisitos ('A|B' = A o B; una nivelación sin registro no se exige) y el mínimo de créditos si aplica (`minCr` del plan, `minCrDisciplinar` DO+DOpt+TG), si no `bloqueada`.
+9. Asistencia: faltas máximas = `floor(sesiones × tope% / 100)`. Pasarse implica nota final 0.0. El % lo fija el programa de cada asignatura (art. 22 y 32); 20% es solo el valor por defecto, editable.
+10. Cupo de créditos (`resumenCupo`, art. 11, 12, 16, 29): cupo = 180 + min(80, 2 × créditos aprobados) + 16 de nivelación. Consumen cupo todos los intentos inscritos (previos incluidos), salvo una cancelada `sinDescuento`. Margen = cupo − consumidos − lo que falta por inscribir; negativo = aviso del art. 44 num. 4.
+11. Créditos exigidos por tipología (`EXIGIDOS` en `data.ts`): FO 49, FOpt 10 (Física 4 + Herramientas 3 + Ciencias económicas 3), DO 76, DOpt 3 (Construcciones rurales), LE 36, TG 6 (total 180) + NIV 16 aparte.
+12. Planeación: al validar el periodo `i` de un plan, se asume aprobado todo lo de los periodos anteriores del plan más lo aprobado/en curso hoy. Se marca inválido lo que no cumpla prerrequisitos en ese orden, y se avisa si un periodo excede el tope del usuario (preferencia propia: el reglamento no fija máximo) o tiene menos de 10 créditos (art. 10).
 
 ## Convención `fuente: 'confirmado' | 'inferido'`
 
 **Nunca se muestra un dato inferido como si viniera del SIA.** No hay integración con el SIA (no tiene API pública, no se van a poner credenciales institucionales en la app) — todo prerrequisito, horario y fecha reconstruido de la estructura estándar del plan es `'inferido'` por defecto.
 
-- **Prerrequisitos**: el catálogo (`data.ts`, `Asignatura.p`) es siempre inferido. Se vuelve `'confirmado'` únicamente cuando el usuario lo edita a mano en Ajustes (`fuentePrerrequisitos` en `logic.ts`) — se asume que en ese momento lo revisó contra su SIA real.
+- **Prerrequisitos**: los del catálogo base (`data.ts`, `Asignatura.p`) se verificaron contra el Acuerdo 030 de 2016 y son `'confirmado'` (la interfaz dice "Acuerdo 030", no "SIA"). Las asignaturas agregadas a mano son `'inferido'`. Un override en Ajustes es `'confirmado'` (`fuentePrerrequisitos` en `logic.ts`).
 - **Horario** (`BloqueHorario.fuenteD`) y **fechas de evaluación** (`Evaluacion.fuenteF`): mismo criterio, se resuelve en el Hito 1 cuando se construya la pantalla de horario/semestre.
 
-Los menos confiables del catálogo actual (documentado en `data.ts` vía `nota` o para tu propia verificación): el prerrequisito de Álgebra lineal, el de Suelos agrícolas, y los umbrales `minCr` de Taller de proyectos interdisciplinarios (100 cr) y Trabajo de grado (144 cr).
+Por verificar contra el SIA real: Cálculo diferencial ← Matemáticas básicas (en los datos reales se cursó con Matemáticas básicas reprobada) y la base del adicional de cupo (si cuenta o no la nivelación). Ver DECISIONES.md, sección "Correcciones".
 
 ## Estructura
 
@@ -35,7 +35,7 @@ Los menos confiables del catálogo actual (documentado en `data.ts` vía `nota` 
 - `src/domain/logic.ts` — funciones puras, sin dependencias de UI ni de Firebase.
 - `src/domain/logic.test.ts` — un `describe` por regla.
 
-- `src/storage` — persistencia. `usePersistedState` es el único hook que habla con IndexedDB (vía `idb-keyval`); `AppStateContext` junta las 5 secciones (`config`, `historial`, `semestre`, `plan`, `catalogo` — misma forma que tendrán los documentos de Firestore en Hito 2). En Hito 2, este es el archivo que cambia de adaptador; las pantallas no deberían tener que tocarse.
+- `src/storage` — persistencia. `usePersistedState` es el único hook que habla con IndexedDB (vía `idb-keyval`); `AppStateContext` junta las 5 secciones (`config`, `historial`, `semestre`, `plan`, `catalogo` — misma forma que tendrán los documentos de Firestore en Hito 2). En Hito 2, este es el archivo que cambia de adaptador; las pantallas no deberían tener que tocarse. `respaldo.ts` guarda una copia de los 5 documentos (Firestore `datos/respaldo` o IndexedDB) antes de cualquier operación que los sobrescriba.
 - `src/components` — UI compartida. `useDraftValue` es el hook a usar en **cualquier** input de texto/número: estado local, confirma en blur/Enter. No controlar un input directo contra el estado global — así se perdió el foco en el prototipo.
 - `src/features/*` — una pantalla por carpeta. Los ítems de un periodo del plan (`SemestrePlan.c`) se identifican por posición, no por código, porque 'LE' se repite.
 - `src/lib/firebase.ts` + `AuthContext.tsx` — Firebase (Hito 2). `firebaseListo` es false sin `.env.local`; ahí `auth`/`db` quedan `undefined` a propósito, así que nada debe asumir que existen sin antes checar `uid`/`firebaseListo`. `useSectionState` (en `storage/`) decide IndexedDB vs Firestore por sección según haya `uid` o no — las pantallas no lo saben, solo usan `useAppState()`.

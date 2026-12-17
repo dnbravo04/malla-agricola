@@ -1,11 +1,15 @@
 import { BASE, EXIGIDOS } from './data'
+import type { ArchivoAsignatura, SemestreDoc } from './documentos'
 import type {
   Asignatura,
+  Asistencia,
   Componente,
   EstadoAsignatura,
   Evaluacion,
   Fuente,
   Historial,
+  Intento,
+  Registro,
   SemestrePlan,
 } from './types'
 
@@ -21,23 +25,115 @@ export function catalogoCompleto(custom: Asignatura[]): Asignatura[] {
   return BASE.concat(custom)
 }
 
-/** Prerrequisitos efectivos: el override del usuario si existe, si no el del catálogo (inferido). */
+/** Prerrequisitos efectivos: el override del usuario si existe, si no el del catálogo. */
 export function prerrequisitos(asignatura: Asignatura, overrides: OverridesPrerrequisitos): string[] {
   return overrides[asignatura.c] ?? asignatura.p
 }
 
+/** 'A|B' → ['A', 'B']: basta con cualquiera de las alternativas. */
+export function alternativas(requisito: string): string[] {
+  return requisito.split('|')
+}
+
 /**
- * Un override manual del usuario se considera 'confirmado' (lo revisó él mismo
- * contra su SIA); todo lo que viene solo del catálogo es 'inferido'.
+ * Una asignatura de nivelación solo es prerrequisito si se la asignaron a
+ * uno (tiene registro en el historial). Sin registro, no se exige: quien
+ * pasó el examen de admisión no la ve nunca.
  */
-export function fuentePrerrequisitos(codigo: string, overrides: OverridesPrerrequisitos): Fuente {
-  return codigo in overrides ? 'confirmado' : 'inferido'
+export function nivelacionNoAsignada(codigo: string, catalogo: Asignatura[], historial: Historial): boolean {
+  return !historial[codigo] && porCodigo(catalogo, codigo)?.k === 'NIV'
+}
+
+/** Cada requisito se cumple si al menos una de sus alternativas está aprobada (o asumida aprobada). */
+export function cumpleRequisitos(requisitos: string[], aprobada: (codigo: string) => boolean): boolean {
+  return requisitos.every((r) => alternativas(r).some(aprobada))
+}
+
+/** Todos los códigos que aparecen en los requisitos (alternativas incluidas), para el grafo de dependencias. */
+export function codigosPrerrequisito(asignatura: Asignatura, overrides: OverridesPrerrequisitos): string[] {
+  return prerrequisitos(asignatura, overrides).flatMap(alternativas)
+}
+
+/**
+ * Override del usuario en Ajustes: 'confirmado' (lo revisó contra su SIA).
+ * Catálogo base: 'confirmado' (verificado contra el Acuerdo 030 de 2016).
+ * Asignatura agregada a mano sin override: 'inferido'.
+ */
+export function fuentePrerrequisitos(asignatura: Asignatura, overrides: OverridesPrerrequisitos): Fuente {
+  if (asignatura.c in overrides) return 'confirmado'
+  return asignatura.custom ? 'inferido' : 'confirmado'
+}
+
+/**
+ * Se puede meter al plan: nunca cursada, o con el último intento reprobado o
+ * cancelado (hay que repetirla). Aprobadas y en curso no.
+ */
+export function sePuedePlanear(registro: Registro | undefined): boolean {
+  return !registro || registro.e === 'reprobada' || registro.e === 'cancelada'
+}
+
+// ---------- intentos (art. 41 y 42) ----------
+
+function cerrado(i: Intento): boolean {
+  return i.e === 'aprobada' || i.e === 'reprobada' || i.e === 'cancelada'
+}
+
+function sinPrevios(r: Registro): Intento {
+  const i: Intento = { e: r.e, g: r.g, per: r.per }
+  if (r.val) i.val = true
+  if (r.sinDescuento) i.sinDescuento = true
+  return i
+}
+
+/** Todos los intentos de una asignatura, del más viejo al actual. */
+export function intentos(registro: Registro | undefined): Intento[] {
+  return registro ? [...(registro.previos ?? []), sinPrevios(registro)] : []
+}
+
+/** Nota definitiva que cuenta para el promedio, o null (en curso, cancelada, validación sin nota). */
+export function notaDefinitiva(i: Intento): number | null {
+  return (i.e === 'aprobada' || i.e === 'reprobada') && i.g != null ? i.g : null
+}
+
+/**
+ * Registra un intento nuevo encima del registro anterior. Si el anterior era
+ * un intento cerrado de otro periodo, pasa a `previos`; si es del mismo
+ * periodo (o estaba en curso) se corrige en su lugar. `null` = "sin cursar":
+ * borra el intento actual y, si había uno previo, ese vuelve a ser el actual.
+ */
+export function registrarIntento(anterior: Registro | undefined, nuevo: Intento | null): Registro | undefined {
+  const previos = [...(anterior?.previos ?? [])]
+  if (nuevo == null) {
+    const ultimo = previos.pop()
+    if (!ultimo) return undefined
+    return previos.length ? { ...ultimo, previos } : { ...ultimo }
+  }
+  if (anterior && cerrado(anterior) && anterior.per && anterior.per !== nuevo.per) {
+    previos.push(sinPrevios(anterior))
+  }
+  return previos.length ? { ...nuevo, previos } : { ...nuevo }
 }
 
 // ---------- regla 5: aprobación ----------
 
 export function estaAprobada(nota: number): boolean {
-  return nota >= 3.0
+  return redondearNota(nota) >= 3.0
+}
+
+// ---------- redondeo (art. 30) ----------
+
+/**
+ * Las notas van en unidades y décimas: si la centésima es 5 o más se sube a
+ * la décima siguiente, si no se descarta (art. 30). 4.25 → 4.3, 2.28 → 2.3,
+ * 2.94 → 2.9. El 1e-9 absorbe el error de coma flotante (4.25*10 = 42.499…).
+ */
+export function redondearNota(n: number): number {
+  return Math.round(n * 10 + 1e-9) / 10
+}
+
+/** El menor valor exacto que, redondeado, llega a `objetivo` (3.0 → 2.95; 4.5 → 4.45). */
+export function minimoExacto(objetivo: number): number {
+  return Math.ceil(objetivo * 10 - 1e-9) / 10 - 0.05
 }
 
 // ---------- reglas 1-3: PAPA ----------
@@ -49,8 +145,9 @@ export interface ResultadoPapa {
 }
 
 /**
- * PAPA ponderado por créditos sobre aprobadas y reprobadas con nota numérica
- * (reglas 1 y 5). Las aprobadas por validación (sin nota) no entran (regla 2).
+ * PAPA ponderado por créditos sobre todas las definitivas de todos los
+ * intentos, aprobadas y reprobadas (reglas 1 y 5; art. 42). Las aprobadas
+ * por validación sin nota no entran (regla 2).
  * Si se pasa `extra` (nota proyectada por código), se usa para las que están
  * en curso y no tienen nota real todavía — así se puede calcular tanto el
  * PAPA real como el PAPA proyectado (regla 3) con la misma función.
@@ -65,13 +162,69 @@ export function papa(
   for (const x of catalogo) {
     const d = historial[x.c]
     if (!d) continue
-    let g: number | null = (d.e === 'aprobada' || d.e === 'reprobada') && d.g != null ? d.g : null
-    if (g == null && extra && extra[x.c] != null) g = extra[x.c]
+    for (const i of d.previos ?? []) {
+      const g = notaDefinitiva(i)
+      if (g != null) {
+        suma += g * x.cr
+        creditos += x.cr
+      }
+    }
+    let g = notaDefinitiva(d)
+    if (g == null && d.e === 'curso' && extra && extra[x.c] != null) g = extra[x.c]
     if (g == null) continue
     suma += g * x.cr
     creditos += x.cr
   }
   return { papa: creditos ? suma / creditos : null, creditos, suma }
+}
+
+/** Promedio académico (art. 41): solo la última definitiva de cada asignatura. */
+export function promedioAcademico(catalogo: Asignatura[], historial: Historial): ResultadoPapa {
+  let suma = 0
+  let creditos = 0
+  for (const x of catalogo) {
+    const g = intentos(historial[x.c])
+      .map(notaDefinitiva)
+      .filter((n) => n != null)
+      .pop()
+    if (g == null) continue
+    suma += g * x.cr
+    creditos += x.cr
+  }
+  return { papa: creditos ? suma / creditos : null, creditos, suma }
+}
+
+export interface FilaHistorial {
+  asignatura: Asignatura
+  intento: Intento
+  /** Es el intento vigente (el último). */
+  actual: boolean
+}
+
+/** Una fila por intento, ordenadas por periodo y semestre sugerido: para la tabla de Notas y los exportadores. */
+export function filasHistorial(catalogo: Asignatura[], historial: Historial): FilaHistorial[] {
+  const filas: FilaHistorial[] = []
+  for (const x of catalogo) {
+    const todos = intentos(historial[x.c])
+    todos.forEach((intento, i) => filas.push({ asignatura: x, intento, actual: i === todos.length - 1 }))
+  }
+  return filas.sort(
+    (a, b) => (a.intento.per || '').localeCompare(b.intento.per || '') || a.asignatura.s - b.asignatura.s,
+  )
+}
+
+export type AlertaPapa = 'grave' | 'advertencia' | null
+
+/**
+ * Art. 44 num. 3: un PAPA menor que 3.0 hace perder la calidad de
+ * estudiante. 'grave' si el real o el proyectado está por debajo de 3.0;
+ * 'advertencia' por debajo de 3.3 (margen para reaccionar).
+ */
+export function alertaPapa(real: number | null, proyectado: number | null): AlertaPapa {
+  const valores = [real, proyectado].filter((v) => v != null)
+  if (valores.some((v) => v < 3.0)) return 'grave'
+  if (valores.some((v) => v < 3.3)) return 'advertencia'
+  return null
 }
 
 // ---------- regla 4: dos contadores de créditos ----------
@@ -83,6 +236,19 @@ export function creditosAprobadosDelPlan(catalogo: Asignatura[], historial: Hist
     if (x.k !== 'NIV' && historial[x.c]?.e === 'aprobada') total += x.cr
   }
   return total
+}
+
+/** Créditos disciplinares aprobados (DO + DOpt + TG): el umbral de Electrotecnia, Taller y Trabajo de grado. */
+export function creditosDisciplinaresAprobados(catalogo: Asignatura[], historial: Historial): number {
+  let total = 0
+  for (const x of catalogo) {
+    if (esDisciplinar(x) && historial[x.c]?.e === 'aprobada') total += x.cr
+  }
+  return total
+}
+
+function esDisciplinar(x: Asignatura): boolean {
+  return x.k === 'DO' || x.k === 'DOpt' || x.k === 'TG'
 }
 
 /** Créditos aprobados totales del estudiante, incluida nivelación (para los 196). */
@@ -107,8 +273,15 @@ export function estadoAsignatura(
   if (asignatura.minCr != null && creditosAprobadosDelPlan(catalogo, historial) < asignatura.minCr) {
     return 'bloqueada'
   }
-  const cumpleTodos = prerrequisitos(asignatura, overrides).every(
-    (p) => historial[p]?.e === 'aprobada',
+  if (
+    asignatura.minCrDisciplinar != null &&
+    creditosDisciplinaresAprobados(catalogo, historial) < asignatura.minCrDisciplinar
+  ) {
+    return 'bloqueada'
+  }
+  const cumpleTodos = cumpleRequisitos(
+    prerrequisitos(asignatura, overrides),
+    (p) => historial[p]?.e === 'aprobada' || nivelacionNoAsignada(p, catalogo, historial),
   )
   return cumpleTodos ? 'disponible' : 'bloqueada'
 }
@@ -137,8 +310,9 @@ export function pesosValidos(evaluaciones: Evaluacion[]): boolean {
   return evaluaciones.reduce((a, e) => a + (e.w ?? 0), 0) === 100
 }
 
+/** Nota que falta en el peso restante para que la definitiva *redondeada* llegue a `objetivo` (art. 30). */
 function notaNecesaria(objetivo: number, pesoTotal: number, pesoAcumuladoPuntos: number, pesoRestante: number): number | null {
-  return pesoRestante > 0 ? (objetivo * pesoTotal - pesoAcumuladoPuntos) / pesoRestante : null
+  return pesoRestante > 0 ? (minimoExacto(objetivo) * pesoTotal - pesoAcumuladoPuntos) / pesoRestante : null
 }
 
 /** Resume el estado de las evaluaciones de una asignatura en curso, sin proyectar nada todavía. */
@@ -178,11 +352,14 @@ export function proyeccion(evaluaciones: Evaluacion[], metaPapa: number): Proyec
 
 export type ClaseNecesidad = 'asegurado' | 'no_alcanza' | 'pendiente'
 
-/** Regla 6: clasifica una nota requerida en asegurado (≤0), no alcanza (>5) o pendiente. */
+/**
+ * Regla 6: clasifica una nota requerida (ya calculada contra la definitiva
+ * redondeada) en asegurado (≤0), no alcanza (>5) o pendiente.
+ */
 export function claseNecesidad(notaRequerida: number | null): ClaseNecesidad {
   if (notaRequerida == null) return 'pendiente'
-  if (notaRequerida > 5) return 'no_alcanza'
-  if (notaRequerida <= 0) return 'asegurado'
+  if (notaRequerida > 5 + 1e-9) return 'no_alcanza'
+  if (notaRequerida <= 1e-9) return 'asegurado'
   return 'pendiente'
 }
 
@@ -196,46 +373,121 @@ export function notasProyectadas(
   for (const x of catalogo) {
     if (historial[x.c]?.e !== 'curso') continue
     const resumen = resumenEvaluaciones(evaluacionesPorCodigo[x.c] ?? [])
-    if (resumen.promedioEvaluado != null) resultado[x.c] = resumen.promedioEvaluado
+    if (resumen.promedioEvaluado != null) resultado[x.c] = redondearNota(resumen.promedioEvaluado)
   }
   return resultado
 }
 
 // ---------- regla 9: asistencia ----------
 
-/** Faltas máximas permitidas antes de perder la asignatura (regla 9). */
+/** Faltas máximas permitidas antes de perder la asignatura (regla 9). El % lo fija el programa de la asignatura (art. 22). */
 export function faltasMaximas(sesionesTotales: number, topePorcentaje: number): number {
   return Math.floor((sesionesTotales * topePorcentaje) / 100)
 }
 
-/** Perder por inasistencia implica nota final 0.0 sin importar las notas (regla 9). */
+/** Perder por inasistencia implica nota final 0.0 sin importar las notas (regla 9, art. 32). */
 export function perdidoPorFaltas(faltasUsadas: number, faltasMax: number): boolean {
   return faltasUsadas > faltasMax
 }
 
-// ---------- regla 10: cupo de créditos ----------
+// ---------- cerrar semestre ----------
 
 /**
- * Créditos aún pendientes por aprobar, para efectos de cupo: lo que falta de
- * los 180 del plan, más los créditos de asignaturas actualmente reprobadas o
- * canceladas (ya consumieron un cupo y van a volver a consumir otro al
- * repetirse). No reconstruye el historial completo de intentos: si una
- * asignatura ya reprobada se vuelve a aprobar, el consumo de ese intento
- * fallido deja de contarse aquí — ver DECISIONES.md.
+ * Definitiva que se propone al cerrar el semestre: 0.0 si se pasó del tope
+ * de faltas (art. 32); si los pesos suman 100, lo acumulado redondeado
+ * (art. 30, lo no calificado cuenta como 0); si no, null (que la escriba el
+ * usuario).
  */
-export function creditosPendientesPorAprobar(catalogo: Asignatura[], historial: Historial): number {
-  const restantesDelPlan = 180 - creditosAprobadosDelPlan(catalogo, historial)
-  let porRepetir = 0
-  for (const x of catalogo) {
-    const e = historial[x.c]?.e
-    if (e === 'reprobada' || e === 'cancelada') porRepetir += x.cr
-  }
-  return restantesDelPlan + porRepetir
+export function notaPropuesta(evaluaciones: Evaluacion[], asistencia?: Asistencia): number | null {
+  if (asistencia && perdidoPorFaltas(asistencia.faltas.length, faltasMaximas(asistencia.tot, asistencia.lim))) return 0
+  const r = resumenEvaluaciones(evaluaciones)
+  if (r.pesoTotal !== 100) return null
+  return redondearNota(r.notaFinal ?? r.puntosAsegurados ?? 0)
 }
 
-/** Créditos disponibles según el cupo total y lo que aún falta por aprobar (regla 10). */
-export function creditosDisponibles(cupoTotal: number, creditosPendientes: number): number {
-  return cupoTotal - creditosPendientes
+export interface CierreAsignatura {
+  codigo: string
+  /** Definitiva (se guarda redondeada). */
+  g: number
+}
+
+/**
+ * Cierra el periodo: cada asignatura en curso de `cierres` queda aprobada o
+ * reprobada con su definitiva redondeada, y sus evaluaciones, asistencia y
+ * bloques de horario pasan a `semestre.archivo[periodo][codigo]`.
+ */
+export function cerrarSemestre(
+  historial: Historial,
+  semestre: SemestreDoc,
+  periodo: string,
+  cierres: CierreAsignatura[],
+): { historial: Historial; semestre: SemestreDoc } {
+  const h = { ...historial }
+  const evals = { ...semestre.evals }
+  const asist = { ...semestre.asist }
+  const codigos = new Set(cierres.map((c) => c.codigo))
+  const archivoPeriodo = { ...(semestre.archivo?.[periodo] ?? {}) }
+  for (const { codigo, g } of cierres) {
+    const nota = redondearNota(Math.max(0, Math.min(5, g)))
+    h[codigo] = registrarIntento(h[codigo], { e: estaAprobada(nota) ? 'aprobada' : 'reprobada', g: nota, per: periodo })!
+    const archivado: ArchivoAsignatura = {
+      evals: evals[codigo] ?? [],
+      horario: semestre.horario.filter((b) => b.c === codigo),
+    }
+    if (asist[codigo]) archivado.asist = asist[codigo]
+    archivoPeriodo[codigo] = archivado
+    delete evals[codigo]
+    delete asist[codigo]
+  }
+  return {
+    historial: h,
+    semestre: {
+      ...semestre,
+      evals,
+      asist,
+      horario: semestre.horario.filter((b) => !codigos.has(b.c)),
+      archivo: { ...semestre.archivo, [periodo]: archivoPeriodo },
+    },
+  }
+}
+
+// ---------- regla 10: cupo de créditos ----------
+
+export interface ResumenCupo {
+  /** Cupo total (art. 11): 180 del plan + adicional ganado + nivelación. */
+  cupo: number
+  /** Adicional ganado: 2 por cada crédito aprobado, hasta 80 (la mitad de 180 es 90; manda el tope). */
+  adicional: number
+  /** Créditos inscritos de todos los intentos (art. 12, 16 y 29). */
+  consumidos: number
+  /** Créditos que aún falta inscribir para terminar (por componente, sin contar lo en curso). */
+  porInscribir: number
+  /** cupo − consumidos − porInscribir. Negativo: no alcanza para inscribir lo pendiente (art. 44, num. 4). */
+  margen: number
+}
+
+/**
+ * Cupo de créditos (regla 10, art. 11, 12, 16 y 29 del Acuerdo 008 de
+ * 2008). Consumen cupo todos los intentos inscritos: aprobados (también los
+ * validados), reprobados, en curso y cancelados — salvo una cancelación
+ * marcada `sinDescuento` (antes de terminar la 2.ª semana o autorizada).
+ * El margen equivale a "adicional ganado − créditos perdidos".
+ */
+export function resumenCupo(catalogo: Asignatura[], historial: Historial): ResumenCupo {
+  const adicional = Math.min(80, 2 * creditosTotalesEstudiante(catalogo, historial))
+  const cupo = 180 + adicional + EXIGIDOS.NIV
+  let consumidos = 0
+  for (const x of catalogo) {
+    for (const i of intentos(historial[x.c])) {
+      if (!(i.e === 'cancelada' && i.sinDescuento)) consumidos += x.cr
+    }
+  }
+  const porTipo = creditosPorTipologia(catalogo, historial, [])
+  let porInscribir = 0
+  for (const k of Object.keys(EXIGIDOS) as Componente[]) {
+    porInscribir += Math.max(0, EXIGIDOS[k] - porTipo[k].aprobados - porTipo[k].enCurso)
+  }
+  return { cupo, adicional, consumidos, porInscribir, margen: cupo - consumidos - porInscribir }
 }
 
 // ---------- regla 11: créditos por tipología ----------
@@ -270,7 +522,7 @@ export function creditosPorTipologia(
         continue
       }
       const x = porCodigo(catalogo, codigo)
-      if (x && !historial[codigo]) resultado[x.k].planeados += x.cr
+      if (x && sePuedePlanear(historial[codigo])) resultado[x.k].planeados += x.cr
     }
   }
   return resultado
@@ -295,6 +547,38 @@ export function aprobadoHastaPeriodo(
   return set
 }
 
+/**
+ * Créditos que se asumen aprobados al llegar al periodo `indice` (aprobados +
+ * en curso + planeados antes): del plan (sin nivelación) y disciplinares.
+ */
+export function creditosAsumidosHastaPeriodo(
+  catalogo: Asignatura[],
+  historial: Historial,
+  plan: SemestrePlan[],
+  indice: number,
+): { plan: number; disciplinar: number } {
+  const r = { plan: 0, disciplinar: 0 }
+  const sumar = (x: Asignatura) => {
+    if (x.k === 'NIV') return
+    r.plan += x.cr
+    if (esDisciplinar(x)) r.disciplinar += x.cr
+  }
+  for (const x of catalogo) {
+    const e = historial[x.c]?.e
+    if (e === 'aprobada' || e === 'curso') sumar(x)
+  }
+  for (let j = 0; j < indice; j++) {
+    for (const codigo of plan[j].c) {
+      if (codigo === 'LE') r.plan += 3
+      else {
+        const x = porCodigo(catalogo, codigo)
+        if (x) sumar(x)
+      }
+    }
+  }
+  return r
+}
+
 /** Créditos del plan acumulados (aprobados + en curso + planeados) hasta antes del periodo `indice`. */
 export function creditosAcumuladosHastaPeriodo(
   catalogo: Asignatura[],
@@ -302,16 +586,28 @@ export function creditosAcumuladosHastaPeriodo(
   plan: SemestrePlan[],
   indice: number,
 ): number {
-  let total = creditosAprobadosDelPlan(catalogo, historial)
-  for (const x of catalogo) {
-    if (historial[x.c]?.e === 'curso') total += x.cr
+  return creditosAsumidosHastaPeriodo(catalogo, historial, plan, indice).plan
+}
+
+interface ContextoPeriodo {
+  aprobado: Set<string>
+  creditos: { plan: number; disciplinar: number }
+}
+
+/** Lo asumido al llegar al periodo `indice`: se calcula una vez por periodo, no por asignatura. */
+function contextoPeriodo(catalogo: Asignatura[], historial: Historial, plan: SemestrePlan[], indice: number): ContextoPeriodo {
+  const aprobado = aprobadoHastaPeriodo(plan, historial, indice)
+  for (const x of catalogo) if (nivelacionNoAsignada(x.c, catalogo, historial)) aprobado.add(x.c)
+  return {
+    aprobado,
+    creditos: creditosAsumidosHastaPeriodo(catalogo, historial, plan, indice),
   }
-  for (let j = 0; j < indice; j++) {
-    for (const codigo of plan[j].c) {
-      total += codigo === 'LE' ? 3 : (porCodigo(catalogo, codigo)?.cr ?? 0)
-    }
-  }
-  return total
+}
+
+function cumpleEnContexto(x: Asignatura, ctx: ContextoPeriodo, overrides: OverridesPrerrequisitos): boolean {
+  if (x.minCr != null && ctx.creditos.plan < x.minCr) return false
+  if (x.minCrDisciplinar != null && ctx.creditos.disciplinar < x.minCrDisciplinar) return false
+  return cumpleRequisitos(prerrequisitos(x, overrides), (p) => ctx.aprobado.has(p))
 }
 
 /** Si `codigo` se puede cursar en el periodo `indice` del plan, dado lo asumido aprobado antes (regla 12). */
@@ -326,17 +622,19 @@ export function cumplePrerrequisitosEnPeriodo(
   if (codigo === 'LE') return true
   const x = porCodigo(catalogo, codigo)
   if (!x) return false
-  if (x.minCr != null && creditosAcumuladosHastaPeriodo(catalogo, historial, plan, indice) < x.minCr) {
-    return false
-  }
-  const asumidoAprobado = aprobadoHastaPeriodo(plan, historial, indice)
-  return prerrequisitos(x, overrides).every((p) => asumidoAprobado.has(p))
+  return cumpleEnContexto(x, contextoPeriodo(catalogo, historial, plan, indice), overrides)
 }
+
+/** Art. 10 del Acuerdo 008 de 2008: mínimo de créditos por periodo en pregrado (el Consejo de Facultad puede autorizar menos). */
+export const CREDITOS_MINIMOS_PERIODO = 10
 
 export interface ResultadoValidacionPeriodo {
   /** Créditos totales del periodo (incluye 'LE' a 3 créditos c/u). */
   creditos: number
+  /** Pasa del tope que fijó el usuario (preferencia propia: el reglamento no fija un máximo). */
   excedeTope: boolean
+  /** Tiene algo inscrito pero menos de 10 créditos (art. 10: mínimo de pregrado, salvo autorización). */
+  bajoMinimo: boolean
   /** Códigos del periodo que no cumplen prerrequisitos asumiendo el orden del plan. */
   invalidos: string[]
 }
@@ -354,10 +652,18 @@ export function validarPlan(
       (a, c) => a + (c === 'LE' ? 3 : (porCodigo(catalogo, c)?.cr ?? 0)),
       0,
     )
-    const invalidos = sem.c.filter(
-      (c) => !cumplePrerrequisitosEnPeriodo(c, catalogo, historial, plan, i, overrides),
-    )
-    return { creditos, excedeTope: creditos > maxCreditosPorPeriodo, invalidos }
+    const ctx = contextoPeriodo(catalogo, historial, plan, i)
+    const invalidos = sem.c.filter((c) => {
+      if (c === 'LE') return false
+      const x = porCodigo(catalogo, c)
+      return !x || !cumpleEnContexto(x, ctx, overrides)
+    })
+    return {
+      creditos,
+      excedeTope: creditos > maxCreditosPorPeriodo,
+      bajoMinimo: sem.c.length > 0 && creditos < CREDITOS_MINIMOS_PERIODO,
+      invalidos,
+    }
   })
 }
 
@@ -372,7 +678,7 @@ export function ancestros(
 ): Set<string> {
   const x = porCodigo(catalogo, codigo)
   if (!x) return visitados
-  for (const p of prerrequisitos(x, overrides)) {
+  for (const p of codigosPrerrequisito(x, overrides)) {
     if (!visitados.has(p)) {
       visitados.add(p)
       ancestros(p, catalogo, overrides, visitados)
@@ -389,7 +695,7 @@ export function descendientes(
   visitados: Set<string> = new Set(),
 ): Set<string> {
   for (const y of catalogo) {
-    if (prerrequisitos(y, overrides).includes(codigo) && !visitados.has(y.c)) {
+    if (codigosPrerrequisito(y, overrides).includes(codigo) && !visitados.has(y.c)) {
       visitados.add(y.c)
       descendientes(y.c, catalogo, overrides, visitados)
     }
@@ -404,7 +710,7 @@ export function profundidad(codigo: string, catalogo: Asignatura[], overrides: O
     if (memo[c] != null) return memo[c]
     let m = 0
     for (const y of catalogo) {
-      if (prerrequisitos(y, overrides).includes(c)) m = Math.max(m, 1 + f(y.c))
+      if (codigosPrerrequisito(y, overrides).includes(c)) m = Math.max(m, 1 + f(y.c))
     }
     memo[c] = m
     return m
@@ -423,6 +729,26 @@ export function diasHasta(fechaISO: string, hoy: Date): number | null {
   return Math.round((objetivo.getTime() - referencia.getTime()) / 86400000)
 }
 
+/** La evaluación con fecha más cercana (hoy o después) de las asignaturas en curso, para el encabezado. */
+export function proximaEvaluacion(
+  catalogo: Asignatura[],
+  historial: Historial,
+  evaluacionesPorCodigo: Record<string, Evaluacion[]>,
+  hoy: Date,
+): { dias: number; texto: string } | null {
+  let mejor: { dias: number; texto: string } | null = null
+  for (const x of catalogo) {
+    if (historial[x.c]?.e !== 'curso') continue
+    for (const e of evaluacionesPorCodigo[x.c] ?? []) {
+      if (e.g != null) continue
+      const dias = diasHasta(e.f, hoy)
+      if (dias == null || dias < 0) continue
+      if (!mejor || dias < mejor.dias) mejor = { dias, texto: `${e.n || 'evaluación'} de ${x.n}${e.fuenteF === 'inferido' ? ' (fecha estimada)' : ''}` }
+    }
+  }
+  return mejor
+}
+
 // ---------- planeador: autollenar y nombres de periodo ----------
 
 /** '2026-1S' -> '2026-2S', '2026-2S' -> '2027-1S'. */
@@ -432,13 +758,18 @@ export function avanzarPeriodo(periodo: string): string {
   return m[2] === '1' ? `${m[1]}-2S` : `${Number(m[1]) + 1}-1S`
 }
 
-/** Próximo periodo según el último periodo registrado en el historial (para el primer semestre nuevo del plan). */
-export function siguientePeriodoDesdeHistorial(historial: Historial): string {
+/** Último periodo que aparece en el historial (cualquier intento), o '' si no hay. */
+export function periodoMasReciente(historial: Historial): string {
   const periodos = Object.values(historial)
-    .map((r) => r.per)
+    .flatMap((r) => intentos(r).map((i) => i.per))
     .filter(Boolean)
     .sort()
-  return avanzarPeriodo(periodos[periodos.length - 1] ?? '2026-2S')
+  return periodos[periodos.length - 1] ?? ''
+}
+
+/** Próximo periodo según el último periodo registrado en el historial (para el primer semestre nuevo del plan). */
+export function siguientePeriodoDesdeHistorial(historial: Historial): string {
+  return avanzarPeriodo(periodoMasReciente(historial) || '2026-2S')
 }
 
 /** Nombre para el siguiente semestre que se agregue al plan (botón "+ semestre"). */
@@ -450,8 +781,9 @@ export function siguienteNombrePeriodo(plan: SemestrePlan[], historial: Historia
 
 /**
  * Asignaturas que se podrían cursar en el periodo `indice` de `plan`: cumplen
- * prerrequisitos ahí (regla 12) y no están ya registradas ni planeadas en
- * ningún otro periodo.
+ * prerrequisitos ahí (regla 12), no están planeadas en ningún otro periodo y
+ * o nunca se han cursado (sin contar nivelación) o hay que repetirlas
+ * (reprobadas/canceladas, nivelación incluida).
  */
 export function candidatasParaPeriodo(
   catalogo: Asignatura[],
@@ -461,12 +793,12 @@ export function candidatasParaPeriodo(
   overrides: OverridesPrerrequisitos,
 ): Asignatura[] {
   const yaPlaneado = new Set(plan.flatMap((s) => s.c))
+  const ctx = contextoPeriodo(catalogo, historial, plan, indice)
   return catalogo.filter(
     (x) =>
-      x.s > 0 &&
-      !historial[x.c] &&
+      (historial[x.c] ? sePuedePlanear(historial[x.c]) : x.s > 0) &&
       !yaPlaneado.has(x.c) &&
-      cumplePrerrequisitosEnPeriodo(x.c, catalogo, historial, plan, indice, overrides),
+      cumpleEnContexto(x, ctx, overrides),
   )
 }
 
@@ -484,12 +816,14 @@ export function autoPlan(
   maxCreditosPorPeriodo: number,
 ): SemestrePlan[] {
   const plan: SemestrePlan[] = []
+  // Las que más atrasan primero: se calcula una vez, no en cada comparación del sort.
+  const atrasa = new Map(catalogo.map((x) => [x.c, descendientes(x.c, catalogo, overrides).size]))
   let guardia = 0
   while (guardia++ < 14) {
     const i = plan.length
     const nombre = siguienteNombrePeriodo(plan, historial)
     const candidatasPeriodo = candidatasParaPeriodo(catalogo, historial, plan, i, overrides).sort(
-      (a, b) => a.s - b.s || descendientes(b.c, catalogo, overrides).size - descendientes(a.c, catalogo, overrides).size,
+      (a, b) => a.s - b.s || atrasa.get(b.c)! - atrasa.get(a.c)!,
     )
 
     const creditosLE = creditosPorTipologia(catalogo, historial, plan).LE
@@ -550,12 +884,18 @@ export function papaFinal(
   for (const x of catalogo) {
     const d = historial[x.c]
     if (!d) continue
-    let g: number | null = null
-    if (overrideNotas?.[x.c] != null) g = overrideNotas[x.c]
-    else if ((d.e === 'aprobada' || d.e === 'reprobada') && d.g != null) g = d.g
-    else if (d.e === 'curso') {
+    for (const i of d.previos ?? []) {
+      const g = notaDefinitiva(i)
+      if (g != null) {
+        suma += g * x.cr
+        creditos += x.cr
+      }
+    }
+    let g = notaDefinitiva(d)
+    // El escenario solo cambia lo que aún no tiene nota: una definitiva cerrada no se simula.
+    if (d.e === 'curso') {
       const resumen = resumenEvaluaciones(evaluacionesPorCodigo[x.c] ?? [])
-      g = resumen.promedioEvaluado ?? notaSup
+      g = overrideNotas?.[x.c] ?? resumen.promedioEvaluado ?? notaSup
     }
     if (g == null) continue
     suma += g * x.cr
@@ -593,23 +933,23 @@ export function puntosGraficaPapa(
   notaSup: number,
   evaluacionesPorCodigo: Record<string, Evaluacion[]> = {},
 ): PuntoPapa[] {
-  const periodos = [
-    ...new Set(
-      Object.values(historial)
-        .filter((d) => d.per && d.g != null && (d.e === 'aprobada' || d.e === 'reprobada'))
-        .map((d) => d.per),
-    ),
-  ].sort()
+  const conNota: { per: string; g: number; cr: number }[] = []
+  for (const x of catalogo) {
+    for (const i of intentos(historial[x.c])) {
+      const g = notaDefinitiva(i)
+      if (g != null && i.per) conNota.push({ per: i.per, g, cr: x.cr })
+    }
+  }
+  const periodos = [...new Set(conNota.map((d) => d.per))].sort()
 
   const puntos: PuntoPapa[] = []
   let suma = 0
   let creditos = 0
   for (const periodo of periodos) {
-    for (const x of catalogo) {
-      const d = historial[x.c]
-      if (d && d.per === periodo && d.g != null && (d.e === 'aprobada' || d.e === 'reprobada')) {
-        suma += d.g * x.cr
-        creditos += x.cr
+    for (const d of conNota) {
+      if (d.per === periodo) {
+        suma += d.g * d.cr
+        creditos += d.cr
       }
     }
     puntos.push({ n: periodo, v: creditos ? suma / creditos : 0, real: true })
@@ -626,6 +966,9 @@ export function puntosGraficaPapa(
       w2 += x.cr
     }
     const periodo = enCurso.map((x) => historial[x.c]?.per).find(Boolean) ?? 'en curso'
+    // Si el periodo abierto ya tiene asignaturas cerradas, sus notas reales ya están en la suma:
+    // se reemplaza ese punto por uno solo proyectado, en vez de dos con la misma etiqueta.
+    if (puntos[puntos.length - 1]?.n === periodo) puntos.pop()
     puntos.push({ n: periodo, v: w2 ? s2 / w2 : 0, real: false })
     suma = s2
     creditos = w2

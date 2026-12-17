@@ -27,6 +27,8 @@ if (firebaseListo) {
   app = initializeApp(config)
   auth = getAuth(app)
   db = initializeFirestore(app, {
+    // Campos opcionales (`val`, `previos`, `asist`, `nota`…) pueden llegar como undefined; sin esto setDoc lanza error.
+    ignoreUndefinedProperties: true,
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   })
 }

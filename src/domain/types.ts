@@ -21,14 +21,16 @@ export interface Asignatura {
   /** Semestre sugerido en la malla (1-10; 0 = nivelación). */
   s: number
   /**
-   * Códigos de los prerrequisitos, reconstruidos de la estructura estándar
-   * del plan (no del SIA): son siempre `fuente: 'inferido'` a este nivel de
-   * catálogo. Un override del usuario en Ajustes (ver `logic.ts`,
-   * `fuentePrerrequisitos`) es lo único que los vuelve 'confirmado'.
+   * Códigos de los prerrequisitos (de matrícula). 'A|B' = basta con A o con B.
+   * Los del catálogo base salen del Acuerdo 030 de 2016 ('confirmado'); los de
+   * asignaturas agregadas por el usuario, 'inferido'; un override en Ajustes
+   * es 'confirmado' (ver `fuentePrerrequisitos` en `logic.ts`).
    */
   p: string[]
-  /** Créditos mínimos aprobados del plan (180) para poder inscribirla, si aplica (Taller de proyectos, Trabajo de grado). Siempre 'inferido'; el porqué va en `nota`. */
+  /** Créditos aprobados del plan (180, sin nivelación) para poder inscribirla. Para asignaturas agregadas a mano. */
   minCr?: number
+  /** Créditos disciplinares aprobados (DO + DOpt + TG) para poder inscribirla (Electrotecnia, Taller, Trabajo de grado). */
+  minCrDisciplinar?: number
   /** Nota aclaratoria para el usuario (p. ej. umbral estimado, única oportunidad). */
   nota?: string
   /** Es una plantilla de optativa (el detalle real de opciones vive en OPTATIVAS). */
@@ -37,8 +39,8 @@ export interface Asignatura {
   custom?: boolean
 }
 
-/** Estado registrado de una asignatura ya cursada, en curso o cancelada. */
-export interface Registro {
+/** Una vez que se cursó (o se está cursando) una asignatura. */
+export interface Intento {
   e: 'aprobada' | 'reprobada' | 'curso' | 'cancelada'
   /** Nota final 0.0–5.0. null si fue aprobada por validación/suficiencia. */
   g: number | null
@@ -46,6 +48,17 @@ export interface Registro {
   per: string
   /** Aprobada por validación por suficiencia (sin nota, no entra al PAPA). */
   val?: boolean
+  /** Cancelada sin descontar cupo: antes de terminar la 2.ª semana o con autorización excepcional (art. 16). */
+  sinDescuento?: boolean
+}
+
+/**
+ * Estado registrado de una asignatura: el intento más reciente, más los
+ * intentos cerrados anteriores en `previos` (del más viejo al más nuevo).
+ * El PAPA usa todos (art. 42); el promedio académico solo el último (art. 41).
+ */
+export interface Registro extends Intento {
+  previos?: Intento[]
 }
 
 /** Historial completo del estudiante: código de asignatura -> registro. */
@@ -73,7 +86,10 @@ export interface Falta {
 export interface Asistencia {
   /** Sesiones totales del semestre. */
   tot: number
-  /** Tope de faltas permitido, como porcentaje de `tot` (institucional: 20; puede ser más estricto por asignatura). */
+  /**
+   * Tope de faltas permitido, como porcentaje de `tot`. Lo fija el programa de
+   * cada asignatura (Acuerdo 008, art. 22); 20 es solo el valor por defecto.
+   */
   lim: number
   /** Faltas registradas, cada una con su fecha. El conteo es `faltas.length`. */
   faltas: Falta[]

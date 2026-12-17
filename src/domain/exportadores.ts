@@ -1,4 +1,5 @@
 import { COMP } from './data'
+import { filasHistorial } from './logic'
 import type { Asignatura, Historial } from './types'
 
 interface FilaExport {
@@ -15,22 +16,17 @@ function capitalizar(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
+/** Una fila por intento (una reprobada que luego se aprobó sale dos veces), ordenadas por periodo. */
 function filas(catalogo: Asignatura[], historial: Historial): FilaExport[] {
-  return catalogo
-    .filter((x) => historial[x.c])
-    .sort((a, b) => (historial[a.c].per || '').localeCompare(historial[b.c].per || '') || a.s - b.s)
-    .map((x) => {
-      const d = historial[x.c]
-      return {
-        codigo: x.c,
-        nombre: x.n,
-        creditos: x.cr,
-        componente: COMP[x.k],
-        periodo: d.per,
-        estado: capitalizar(d.e),
-        nota: d.val ? 'suf.' : d.g != null ? d.g.toFixed(1) : '',
-      }
-    })
+  return filasHistorial(catalogo, historial).map(({ asignatura: x, intento: d }) => ({
+    codigo: x.c,
+    nombre: x.n,
+    creditos: x.cr,
+    componente: COMP[x.k],
+    periodo: d.per,
+    estado: capitalizar(d.e),
+    nota: d.g != null ? d.g.toFixed(1) : d.val ? 'suf.' : '',
+  }))
 }
 
 function escaparCsv(valor: string): string {

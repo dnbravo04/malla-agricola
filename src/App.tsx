@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { AvisoCupo } from './components/AvisoCupo'
+import { AvisoPapa } from './components/AvisoPapa'
 import { CuentaHeader } from './components/CuentaHeader'
 import { Kpis } from './components/Kpis'
 import { MigrationBanner } from './components/MigrationBanner'
@@ -7,9 +9,10 @@ import { ToastProvider } from './components/Toast'
 import {
   catalogoCompleto,
   creditosAprobadosDelPlan,
-  creditosDisponibles,
-  creditosPendientesPorAprobar,
+  notasProyectadas,
   papa,
+  proximaEvaluacion,
+  resumenCupo,
 } from './domain/logic'
 import { Ajustes } from './features/ajustes'
 import { Horario } from './features/horario'
@@ -22,14 +25,15 @@ import { AuthProvider, useAuth } from './lib/AuthContext'
 import { AppStateProvider, useAppState } from './storage/AppStateContext'
 
 function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId) => void }) {
-  const { historial, catalogo, config } = useAppState()
+  const { historial, catalogo, semestre } = useAppState()
   const { usuario } = useAuth()
   const todas = catalogoCompleto(catalogo.valor.custom)
   const resultadoPapa = papa(todas, historial.valor)
+  const papaProyectado = papa(todas, historial.valor, notasProyectadas(todas, historial.valor, semestre.valor.evals)).papa
   const aprobados = creditosAprobadosDelPlan(todas, historial.valor)
   const enCurso = todas.filter((x) => historial.valor[x.c]?.e === 'curso').reduce((a, x) => a + x.cr, 0)
-  const pendientesParaCupo = creditosPendientesPorAprobar(todas, historial.valor)
-  const disponibles = creditosDisponibles(config.valor.cupo + config.valor.adic, pendientesParaCupo)
+  const cupo = resumenCupo(todas, historial.valor)
+  const proxima = proximaEvaluacion(todas, historial.valor, semestre.valor.evals, new Date())
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 pb-16 pt-5">
@@ -39,10 +43,17 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
           <p className="text-xs text-tinta-2">UNAL Bogotá · 180 créditos del plan + 16 de nivelación</p>
         </div>
         <div className="ml-auto flex items-start gap-8">
-          <Kpis papa={resultadoPapa.papa} aprobados={aprobados} enCurso={enCurso} pendientes={180 - aprobados} margenCupo={disponibles} />
+          <Kpis papa={resultadoPapa.papa} aprobados={aprobados} enCurso={enCurso} pendientes={180 - aprobados} margenCupo={cupo.margen} proxima={proxima ?? undefined} />
           <CuentaHeader />
         </div>
       </header>
+
+      <div className="mt-3.5 empty:hidden">
+        <AvisoPapa real={resultadoPapa.papa} proyectado={papaProyectado} />
+      </div>
+      <div className="mt-3.5 empty:hidden">
+        <AvisoCupo cupo={cupo} />
+      </div>
 
       {usuario && (
         <div className="mt-3.5">

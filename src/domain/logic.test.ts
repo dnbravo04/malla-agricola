@@ -1,32 +1,47 @@
 import { describe, expect, it } from 'vitest'
 import { BASE, EXIGIDOS } from './data'
 import {
+  alertaPapa,
   ancestros,
   aprobadoHastaPeriodo,
   autoPlan,
   avanzarPeriodo,
+  candidatasParaPeriodo,
+  cerrarSemestre,
   claseNecesidad,
   creditosAprobadosDelPlan,
   creditosAcumuladosHastaPeriodo,
-  creditosDisponibles,
-  creditosPendientesPorAprobar,
+  creditosAsumidosHastaPeriodo,
+  creditosDisciplinaresAprobados,
   creditosPorTipologia,
   creditosTotalesEstudiante,
   cumplePrerrequisitosEnPeriodo,
+  cumpleRequisitos,
   descendientes,
   diasHasta,
   estadoAsignatura,
   estaAprobada,
+  minimoExacto,
+  notaPropuesta,
+  notasProyectadas,
+  redondearNota,
   faltasMaximas,
+  filasHistorial,
   fuentePrerrequisitos,
   papa,
   papaFinal,
+  periodoMasReciente,
+  promedioAcademico,
+  registrarIntento,
+  resumenCupo,
   perdidoPorFaltas,
   pesosValidos,
   prerrequisitos,
   profundidad,
+  proximaEvaluacion,
   proyeccion,
   puntosGraficaPapa,
+  sePuedePlanear,
   siguienteNombrePeriodo,
   validarPlan,
 } from './logic'
@@ -63,6 +78,85 @@ describe('regla 1 — PAPA pondera por créditos y las reprobadas arrastran', ()
   })
 })
 
+describe('regla 1 — intentos: el PAPA usa todos (art. 42), el promedio académico el último (art. 41)', () => {
+  const catalogo: Asignatura[] = [
+    { c: 'CAL', n: 'Cálculo diferencial', cr: 4, k: 'FO', s: 1, p: [] },
+    { c: 'BIO', n: 'Biología', cr: 3, k: 'FO', s: 1, p: [] },
+  ]
+  const reprobada = reg('reprobada', 2.3, { per: '2026-2S' })
+
+  it('registrarIntento pasa el intento cerrado de otro periodo a previos', () => {
+    const r = registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })
+    expect(r).toEqual({ e: 'aprobada', g: 4.0, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] })
+  })
+
+  it('en el mismo periodo corrige en su lugar (no duplica)', () => {
+    const r = registrarIntento(reprobada, { e: 'reprobada', g: 2.5, per: '2026-2S' })
+    expect(r).toEqual({ e: 'reprobada', g: 2.5, per: '2026-2S' })
+  })
+
+  it('un intento en curso no se archiva: lo reemplaza la definitiva', () => {
+    const enCurso = registrarIntento(reprobada, { e: 'curso', g: null, per: '2027-1S' })
+    expect(enCurso?.previos).toHaveLength(1)
+    const cerrada = registrarIntento(enCurso, { e: 'aprobada', g: 3.5, per: '2027-1S' })
+    expect(cerrada?.previos).toHaveLength(1)
+    expect(cerrada?.e).toBe('aprobada')
+  })
+
+  it('"sin cursar" borra el intento actual y recupera el anterior', () => {
+    const enCurso = registrarIntento(reprobada, { e: 'curso', g: null, per: '2027-1S' })
+    expect(registrarIntento(enCurso, null)).toEqual(reprobada)
+    expect(registrarIntento(reprobada, null)).toBeUndefined()
+  })
+
+  it('el PAPA cuenta la reprobada vieja y la aprobada nueva', () => {
+    const historial: Historial = { CAL: registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })! }
+    const r = papa(catalogo, historial)
+    expect(r.creditos).toBe(8)
+    expect(r.papa).toBeCloseTo((2.3 + 4.0) / 2, 6)
+  })
+
+  it('el promedio académico usa solo la última definitiva', () => {
+    const historial: Historial = {
+      CAL: registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })!,
+      BIO: reg('aprobada', 3.0),
+    }
+    expect(promedioAcademico(catalogo, historial).papa).toBeCloseTo((4 * 4.0 + 3 * 3.0) / 7, 6)
+  })
+
+  it('con la repetición en curso, el promedio académico conserva la última definitiva', () => {
+    const historial: Historial = { CAL: registrarIntento(reprobada, { e: 'curso', g: null, per: '2027-1S' })! }
+    expect(promedioAcademico(catalogo, historial).papa).toBeCloseTo(2.3, 6)
+  })
+
+  it('filasHistorial da una fila por intento, en orden de periodo', () => {
+    const historial: Historial = {
+      CAL: registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })!,
+      BIO: reg('aprobada', 3.0),
+    }
+    const filas = filasHistorial(catalogo, historial)
+    expect(filas.map((f) => [f.asignatura.c, f.intento.per, f.actual])).toEqual([
+      ['BIO', '2026-1S', true],
+      ['CAL', '2026-2S', false],
+      ['CAL', '2027-1S', true],
+    ])
+  })
+
+})
+
+describe('aviso de PAPA bajo (art. 44)', () => {
+  it.each([
+    [3.5, 3.6, null],
+    [3.4, 3.2, 'advertencia'],
+    [3.1, null, 'advertencia'],
+    [3.1, 2.9, 'grave'],
+    [2.55, null, 'grave'],
+    [null, null, null],
+  ])('alertaPapa(%s, %s) === %s', (real, proy, esperado) => {
+    expect(alertaPapa(real, proy)).toBe(esperado)
+  })
+})
+
 describe('regla 2 — aprobadas por validación no tienen nota y no entran al PAPA', () => {
   const catalogo: Asignatura[] = [
     { c: 'ING', n: 'Inglés', cr: 3, k: 'NIV', s: 0, p: [] },
@@ -78,6 +172,14 @@ describe('regla 2 — aprobadas por validación no tienen nota y no entran al PA
     expect(r.creditos).toBe(4)
     expect(r.papa).toBe(4.0)
   })
+  it('una validación por examen con nota sí entra al PAPA (art. 29)', () => {
+    const historial: Historial = {
+      ING: reg('aprobada', 4.5, { val: true }),
+      B: reg('aprobada', 4.0),
+    }
+    expect(papa(catalogo, historial).creditos).toBe(7)
+  })
+
 })
 
 describe('regla 3 — en curso no entra al PAPA real, sí al proyectado', () => {
@@ -144,7 +246,8 @@ describe('regla 6 — proyección de una asignatura en curso', () => {
   it('con evaluaciones pendientes calcula la nota que falta para 3.0', () => {
     const p = proyeccion([ev(50, 4.0), ev(50, null)], 4.3)
     expect(p.pesoRestante).toBe(50)
-    expect(p.notaRequerida3).toBeCloseTo((3 * 100 - 200) / 50, 6)
+    // la definitiva redondeada llega a 3.0 desde 2.95 exacto (art. 30)
+    expect(p.notaRequerida3).toBeCloseTo((2.95 * 100 - 200) / 50, 6)
     expect(claseNecesidad(p.notaRequerida3)).toBe('pendiente')
   })
 
@@ -158,6 +261,41 @@ describe('regla 6 — proyección de una asignatura en curso', () => {
     const p = proyeccion([ev(90, 5.0), ev(10, null)], 4.3)
     expect(p.notaRequerida3).toBeLessThanOrEqual(0)
     expect(claseNecesidad(p.notaRequerida3)).toBe('asegurado')
+  })
+})
+
+describe('regla 5/6 — redondeo de la definitiva (art. 30)', () => {
+  it.each([
+    [4.25, 4.3],
+    [2.28, 2.3],
+    [2.94, 2.9],
+    [2.95, 3.0],
+    [4.349, 4.3],
+    [3.0, 3.0],
+  ])('redondearNota(%s) === %s', (n, esperado) => {
+    expect(redondearNota(n)).toBe(esperado)
+  })
+
+  it('2.95 exacto ya aprueba; 2.94 no', () => {
+    expect(estaAprobada(2.95)).toBe(true)
+    expect(estaAprobada(2.94)).toBe(false)
+  })
+
+  it('minimoExacto: el exacto más bajo que redondea al objetivo', () => {
+    expect(minimoExacto(3)).toBeCloseTo(2.95, 9)
+    expect(minimoExacto(4.5)).toBeCloseTo(4.45, 9)
+  })
+
+  it('Principios de química: bastaba 4.35 en el 20% restante, no 4.60', () => {
+    // 80% calificado con 2.6 de promedio → 2.08 asegurados; 2.95 − 2.08 = 0.87 → 0.87/0.2 = 4.35
+    const p = proyeccion([ev(40, 2.6), ev(40, 2.6), ev(20, null)], 4.0)
+    expect(p.notaRequerida3).toBeCloseTo(4.35, 6)
+  })
+
+  it('el PAPA proyectado usa la nota redondeada', () => {
+    const catalogo: Asignatura[] = [{ c: 'A', n: 'A', cr: 3, k: 'FO', s: 1, p: [] }]
+    const r = notasProyectadas(catalogo, { A: reg('curso', null) }, { A: [ev(50, 4.0), ev(50, 4.5)] })
+    expect(r.A).toBe(4.3)
   })
 })
 
@@ -228,21 +366,95 @@ describe('regla 9 — asistencia', () => {
   })
 })
 
-describe('regla 10 — cupo de créditos', () => {
-  it('creditosDisponibles = cupo total − créditos pendientes', () => {
-    expect(creditosDisponibles(205, 150)).toBe(55)
+describe('cerrar semestre', () => {
+  it('propone la definitiva redondeada si los pesos suman 100', () => {
+    expect(notaPropuesta([ev(40, 2.0), ev(40, 2.5), ev(20, 2.5)])).toBe(2.3) // 2.3 exacto
+    expect(notaPropuesta([ev(50, 4.0), ev(50, 4.5)])).toBe(4.3) // 4.25 → 4.3
   })
 
-  it('una reprobada o cancelada consume cupo aparte de lo que falta por aprobar', () => {
-    const aprobadas = BASE.filter((x) => ['2016635', '1000004'].includes(x.c))
-    const creditosAprobados = aprobadas.reduce((a, x) => a + x.cr, 0)
+  it('propone 0.0 si se pasó del tope de faltas (art. 32)', () => {
+    expect(notaPropuesta([ev(100, 5.0)], { tot: 10, lim: 20, faltas: [{ fecha: '' }, { fecha: '' }, { fecha: '' }] })).toBe(0)
+  })
+
+  it('sin pesos completos no propone nada', () => {
+    expect(notaPropuesta([ev(50, 4.0)])).toBeNull()
+  })
+
+  it('registra la definitiva y archiva lo del semestre por periodo', () => {
     const historial: Historial = {
-      '2016635': reg('aprobada', 4.0),
-      '1000004': reg('aprobada', 4.0),
-      '1000024': reg('reprobada', 2.0), // Principios de química, 3 créditos
+      CAL: { e: 'curso', g: null, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] },
+      QUI: reg('curso', null, { per: '2027-1S' }),
     }
-    const pendientes = creditosPendientesPorAprobar(BASE, historial)
-    expect(pendientes).toBe(180 - creditosAprobados + 3)
+    const semestre = {
+      evals: { CAL: [ev(100, 3.6)], QUI: [ev(100, 4.0)] },
+      asist: { CAL: { tot: 32, lim: 20, faltas: [] } },
+      horario: [
+        { c: 'CAL', d: 'Lunes', fuenteD: 'inferido' as const, i: '07:00', f: '09:00' },
+        { c: 'QUI', d: 'Martes', fuenteD: 'inferido' as const, i: '07:00', f: '09:00' },
+      ],
+    }
+    const r = cerrarSemestre(historial, semestre, '2027-1S', [{ codigo: 'CAL', g: 3.64 }])
+    expect(r.historial.CAL).toEqual({ e: 'aprobada', g: 3.6, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] })
+    expect(r.historial.QUI.e).toBe('curso') // no se cerró
+    expect(r.semestre.evals).toEqual({ QUI: [ev(100, 4.0)] })
+    expect(r.semestre.asist).toEqual({})
+    expect(r.semestre.horario.map((b) => b.c)).toEqual(['QUI'])
+    expect(r.semestre.archivo?.['2027-1S'].CAL.evals).toEqual([ev(100, 3.6)])
+    expect(r.semestre.archivo?.['2027-1S'].CAL.horario).toHaveLength(1)
+  })
+
+  it('una definitiva bajo 2.95 queda reprobada', () => {
+    const r = cerrarSemestre({ A: reg('curso', null) }, { evals: {}, asist: {}, horario: [] }, '2026-2S', [{ codigo: 'A', g: 2.28 }])
+    expect(r.historial.A).toEqual({ e: 'reprobada', g: 2.3, per: '2026-2S' })
+  })
+})
+
+describe('regla 10 — cupo de créditos (art. 11, 12, 16)', () => {
+  it('sin nada cursado: cupo 196, margen 0', () => {
+    const r = resumenCupo(BASE, {})
+    expect(r).toEqual({ cupo: 196, adicional: 0, consumidos: 0, porInscribir: 196, margen: 0 })
+  })
+
+  it('el adicional se gana a 2 por crédito aprobado, con tope de 80', () => {
+    const muchos: Historial = Object.fromEntries(BASE.filter((x) => x.s > 0 && x.s <= 6).map((x) => [x.c, reg('aprobada', 4)]))
+    expect(resumenCupo(BASE, muchos).adicional).toBe(80)
+    expect(resumenCupo(BASE, { '2016635': reg('aprobada', 4) }).adicional).toBe(6)
+  })
+
+  it('el margen es adicional ganado menos créditos perdidos', () => {
+    const historial: Historial = {
+      '2016635': reg('aprobada', 4.0), // 3 cr → adicional 6
+      '1000009': reg('curso', null), // en curso: consume y deja de estar por inscribir
+      '1000024': reg('reprobada', 2.0), // 3 cr perdidos
+    }
+    const r = resumenCupo(BASE, historial)
+    expect(r.adicional).toBe(6)
+    expect(r.margen).toBe(6 - 3)
+  })
+
+  it('cuenta los intentos fallidos aunque después se aprueben', () => {
+    const historial: Historial = {
+      '1000024': { e: 'aprobada', g: 3.5, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] },
+    }
+    expect(resumenCupo(BASE, historial).margen).toBe(6 - 3)
+  })
+
+  it('una cancelada sin descuento (art. 16) no consume cupo', () => {
+    const con = resumenCupo(BASE, { '1000024': reg('cancelada', null) })
+    const sin = resumenCupo(BASE, { '1000024': reg('cancelada', null, { sinDescuento: true }) })
+    expect(con.margen).toBe(-3)
+    expect(sin.margen).toBe(0)
+  })
+
+  it('los datos reales: Mat. básicas 2.8 y Cálculo + Química 2.3 → 11 créditos perdidos', () => {
+    const real: Historial = {
+      '1000001': reg('reprobada', 2.8, { per: '2026-1S' }),
+      '1000004': reg('reprobada', 2.3, { per: '2026-2S' }),
+      '1000024': reg('reprobada', 2.3, { per: '2026-2S' }),
+    }
+    const r = resumenCupo(BASE, real)
+    expect(r.consumidos).toBe(11)
+    expect(r.margen).toBe(r.adicional - 11)
   })
 })
 
@@ -295,6 +507,11 @@ describe('regla 12 — planeación asume aprobado lo de antes en el orden del pl
     expect(resultado.invalidos).toEqual(['B'])
   })
 
+  it('avisa si un periodo con algo inscrito queda bajo 10 créditos (art. 10)', () => {
+    const plan: SemestrePlan[] = [{ n: 'P0', c: ['A'] }, { n: 'P1', c: [] }, { n: 'P2', c: ['LE', 'LE', 'LE', 'LE'] }]
+    expect(validarPlan(plan, catalogo, {}, {}, 18).map((r) => r.bajoMinimo)).toEqual([true, false, false])
+  })
+
   it('creditosAcumuladosHastaPeriodo suma aprobados + en curso + lo planeado antes', () => {
     const historial: Historial = { A: reg('aprobada', 4.0) }
     const plan: SemestrePlan[] = [{ n: 'P0', c: ['B'] }, { n: 'P1', c: [] }]
@@ -339,6 +556,19 @@ describe('diasHasta', () => {
   it('sin fecha, no hay dato', () => {
     expect(diasHasta('', hoy)).toBeNull()
   })
+
+  it('proximaEvaluacion: la más cercana sin calificar, de hoy en adelante', () => {
+    const catalogo: Asignatura[] = [{ c: 'A', n: 'Cálculo', cr: 4, k: 'FO', s: 1, p: [] }]
+    const evals = {
+      A: [
+        { n: 'P1', w: 30, g: 3.0, f: '2026-09-13', fuenteF: 'confirmado' as const },
+        { n: 'P2', w: 30, g: null, f: '2026-09-10', fuenteF: 'confirmado' as const },
+        { n: 'P3', w: 40, g: null, f: '2026-09-20', fuenteF: 'confirmado' as const },
+      ],
+    }
+    expect(proximaEvaluacion(catalogo, { A: reg('curso', null) }, evals, hoy)).toEqual({ dias: 8, texto: 'P3 de Cálculo' })
+    expect(proximaEvaluacion(catalogo, {}, evals, hoy)).toBeNull()
+  })
 })
 
 describe('nombres de periodo', () => {
@@ -355,6 +585,16 @@ describe('nombres de periodo', () => {
   it('siguienteNombrePeriodo usa el último periodo del plan si ya tiene algo', () => {
     const plan: SemestrePlan[] = [{ n: '2027-1S', c: [] }]
     expect(siguienteNombrePeriodo(plan, {})).toBe('2027-2S')
+  })
+
+  it('periodoMasReciente mira también los intentos previos', () => {
+    expect(periodoMasReciente({})).toBe('')
+    expect(
+      periodoMasReciente({
+        A: reg('aprobada', 4.0, { per: '2026-1S' }),
+        B: reg('curso', null, { per: '', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] }),
+      }),
+    ).toBe('2026-2S')
   })
 })
 
@@ -389,6 +629,61 @@ describe('planeador: autoPlan arma un plan válido respetando prerrequisitos y t
   })
 })
 
+describe('planeador: las reprobadas y canceladas se vuelven a planear', () => {
+  const catalogo: Asignatura[] = [
+    { c: 'NIV1', n: 'Mat básicas', cr: 4, k: 'NIV', s: 0, p: [] },
+    { c: 'A', n: 'A', cr: 4, k: 'FO', s: 1, p: [] },
+    { c: 'B', n: 'B', cr: 3, k: 'FO', s: 1, p: [] },
+    { c: 'C', n: 'C', cr: 3, k: 'FO', s: 1, p: [] },
+    { c: 'D', n: 'D', cr: 3, k: 'FO', s: 1, p: [] },
+  ]
+  const historial: Historial = {
+    NIV1: reg('reprobada', 2.8),
+    A: reg('reprobada', 2.3),
+    B: reg('cancelada', null),
+    C: reg('aprobada', 4.0),
+    D: reg('curso', null),
+  }
+
+  it('sePuedePlanear: sin registro, reprobada o cancelada sí; aprobada o en curso no', () => {
+    expect(sePuedePlanear(undefined)).toBe(true)
+    expect(sePuedePlanear(historial.A)).toBe(true)
+    expect(sePuedePlanear(historial.B)).toBe(true)
+    expect(sePuedePlanear(historial.C)).toBe(false)
+    expect(sePuedePlanear(historial.D)).toBe(false)
+  })
+
+  it('candidatas incluye las reprobadas/canceladas, nivelación reprobada incluida', () => {
+    const codigos = candidatasParaPeriodo(catalogo, historial, [{ n: 'P0', c: [] }], 0, {}).map((x) => x.c)
+    expect(codigos.sort()).toEqual(['A', 'B', 'NIV1'])
+  })
+
+  it('una nivelación nunca cursada no se propone (no es del plan de 180)', () => {
+    expect(candidatasParaPeriodo(catalogo, {}, [{ n: 'P0', c: [] }], 0, {}).map((x) => x.c)).not.toContain('NIV1')
+  })
+
+  it('creditosPorTipologia cuenta la reprobada planeada', () => {
+    const r = creditosPorTipologia(catalogo, historial, [{ n: 'P0', c: ['A', 'C'] }])
+    expect(r.FO.planeados).toBe(4) // A sí (se repite), C no (ya aprobada)
+  })
+
+  it('autoPlan vuelve a meter las reprobadas del usuario', () => {
+    const real: Historial = {
+      '1000001': reg('reprobada', 2.8, { per: '2026-1S' }),
+      '1000004': reg('reprobada', 2.3, { per: '2026-2S' }),
+      '1000024': reg('reprobada', 2.3, { per: '2026-2S' }),
+    }
+    const plan = autoPlan(BASE, real, {}, 18).flatMap((s) => s.c)
+    expect(plan).toContain('1000001')
+    expect(plan).toContain('1000004')
+    expect(plan).toContain('1000024')
+  })
+
+  it('la nivelación planeada no cuenta para los créditos acumulados del plan', () => {
+    expect(creditosAcumuladosHastaPeriodo(catalogo, {}, [{ n: 'P0', c: ['NIV1', 'A'] }], 1)).toBe(4)
+  })
+})
+
 describe('papaFinal: PAPA proyectado al final del plan, y el escenario "¿y si pierdo...?"', () => {
   const catalogo: Asignatura[] = [
     { c: 'A', n: 'A', cr: 4, k: 'FO', s: 1, p: [] },
@@ -405,12 +700,19 @@ describe('papaFinal: PAPA proyectado al final del plan, y el escenario "¿y si p
     expect(resultado).toBeCloseTo((4 * 5.0 + 4 * 3.0 + 3 * 4.5) / 11, 6)
   })
 
-  it('el escenario "perder A" la repite (consume créditos dos veces) sin mutar el historial', () => {
-    const resultado = papaFinal(catalogo, historial, plan, 4.5, evaluaciones, { A: 2.0 }, ['A'])
-    // A cuenta con la nota simulada (2.0) Y se repite a notaSup (4.5), más B y C igual que arriba
-    const esperado = (4 * 2.0 + 4 * 3.0 + 3 * 4.5 + 4 * 4.5) / (4 + 4 + 3 + 4)
+  it('el escenario "perder B" (en curso) la repite (consume créditos dos veces) sin mutar el historial', () => {
+    const resultado = papaFinal(catalogo, historial, plan, 4.5, evaluaciones, { B: 2.0 }, ['B'])
+    // B cuenta con la nota simulada (2.0) Y se repite a notaSup (4.5), más A y C igual que arriba
+    const esperado = (4 * 5.0 + 4 * 2.0 + 3 * 4.5 + 4 * 4.5) / (4 + 4 + 3 + 4)
     expect(resultado).toBeCloseTo(esperado, 6)
-    expect(historial.A).toEqual(reg('aprobada', 5.0))
+    expect(historial.B).toEqual(reg('curso', null))
+  })
+
+  it('simular una reprobada que se repite en el plan no cambia su definitiva vieja', () => {
+    const h: Historial = { A: reg('reprobada', 2.3) }
+    const p: SemestrePlan[] = [{ n: 'P', c: ['A'] }]
+    // la vieja (2.3) se queda; el intento planeado toma la nota simulada (2.0)
+    expect(papaFinal(catalogo, h, p, 4.5, {}, { A: 2.0 })).toBeCloseTo((2.3 + 2.0) / 2, 6)
   })
 })
 
@@ -438,19 +740,87 @@ describe('puntosGraficaPapa', () => {
     expect(puntos[1].v).toBeCloseTo((28 + 3 * 2.0) / 11, 6)
     expect(puntos[2]).toEqual({ n: '2027-1S', v: (34 + 3 * 4.0) / 14, real: false })
   })
+
+  it('un periodo con materias cerradas y en curso da un solo punto (proyectado)', () => {
+    const catalogo: Asignatura[] = [
+      { c: 'A', n: 'A', cr: 3, k: 'FO', s: 1, p: [] },
+      { c: 'B', n: 'B', cr: 3, k: 'FO', s: 1, p: [] },
+      { c: 'C', n: 'C', cr: 3, k: 'FO', s: 1, p: [] },
+    ]
+    const historial: Historial = {
+      A: reg('aprobada', 4.0, { per: '2026-1S' }),
+      B: reg('reprobada', 2.0, { per: '2026-2S' }),
+      C: reg('curso', null, { per: '2026-2S' }),
+    }
+    const puntos = puntosGraficaPapa(catalogo, historial, [], 4.0)
+    expect(puntos.map((p) => [p.n, p.real])).toEqual([
+      ['2026-1S', true],
+      ['2026-2S', false],
+    ])
+    expect(puntos[1].v).toBeCloseTo((4 + 2 + 4) / 3, 6)
+  })
 })
 
-describe('prerrequisitos: catálogo siempre inferido, override del usuario lo vuelve confirmado', () => {
+describe('prerrequisitos: catálogo del Acuerdo 030 confirmado, agregadas a mano inferidas, override confirmado', () => {
   const asignatura: Asignatura = { c: 'X', n: 'X', cr: 3, k: 'FO', s: 1, p: ['A'] }
+  const custom: Asignatura = { ...asignatura, c: 'Y', custom: true }
 
   it('sin override, usa el prerrequisito del catálogo', () => {
     expect(prerrequisitos(asignatura, {})).toEqual(['A'])
-    expect(fuentePrerrequisitos('X', {})).toBe('inferido')
+    expect(fuentePrerrequisitos(asignatura, {})).toBe('confirmado')
+    expect(fuentePrerrequisitos(custom, {})).toBe('inferido')
   })
 
   it('con override del usuario, lo reemplaza y queda confirmado', () => {
-    const overrides = { X: ['Z'] }
+    const overrides = { X: ['Z'], Y: [] }
     expect(prerrequisitos(asignatura, overrides)).toEqual(['Z'])
-    expect(fuentePrerrequisitos('X', overrides)).toBe('confirmado')
+    expect(fuentePrerrequisitos(asignatura, overrides)).toBe('confirmado')
+    expect(fuentePrerrequisitos(custom, overrides)).toBe('confirmado')
+  })
+
+  it("'A|B' se cumple con cualquiera de las dos", () => {
+    expect(cumpleRequisitos(['A|B'], (c) => c === 'B')).toBe(true)
+    expect(cumpleRequisitos(['A|B', 'C'], (c) => c === 'B')).toBe(false)
+  })
+
+  it('el grafo de dependencias ve las dos alternativas', () => {
+    const cat: Asignatura[] = [
+      { c: 'A', n: 'A', cr: 3, k: 'FO', s: 1, p: [] },
+      { c: 'B', n: 'B', cr: 3, k: 'FO', s: 1, p: [] },
+      { c: 'O', n: 'O', cr: 3, k: 'FOpt', s: 2, p: ['A|B'] },
+    ]
+    expect(descendientes('B', cat, {})).toEqual(new Set(['O']))
+    expect(estadoAsignatura(cat[2], { A: reg('aprobada', 4) }, cat, {})).toBe('disponible')
+  })
+})
+
+describe('regla 8/12 — umbral de créditos disciplinares y nivelación', () => {
+  const cat: Asignatura[] = [
+    { c: 'NIV', n: 'Mat básicas', cr: 4, k: 'NIV', s: 0, p: [] },
+    { c: 'CAL', n: 'Cálculo', cr: 4, k: 'FO', s: 1, p: ['NIV'] },
+    { c: 'D1', n: 'D1', cr: 30, k: 'DO', s: 1, p: [] },
+    { c: 'F1', n: 'F1', cr: 30, k: 'FO', s: 1, p: [] },
+    { c: 'ELE', n: 'Electrotecnia', cr: 3, k: 'DO', s: 9, p: [], minCrDisciplinar: 40 },
+  ]
+
+  it('Electrotecnia pide 40 créditos disciplinares; los de fundamentación no cuentan', () => {
+    expect(estadoAsignatura(cat[4], { D1: reg('aprobada', 4), F1: reg('aprobada', 4) }, cat, {})).toBe('bloqueada')
+    expect(creditosDisciplinaresAprobados(cat, { D1: reg('aprobada', 4) })).toBe(30)
+  })
+
+  it('en el plan, lo disciplinar planeado antes cuenta para el umbral', () => {
+    const plan: SemestrePlan[] = [{ n: 'P0', c: [] }, { n: 'P1', c: ['ELE'] }]
+    const conD2 = [...cat, { c: 'D2', n: 'D2', cr: 10, k: 'DO' as const, s: 2, p: [] }]
+    plan[0].c.push('D2')
+    expect(creditosAsumidosHastaPeriodo(conD2, { D1: reg('aprobada', 4) }, plan, 1)).toEqual({ plan: 40, disciplinar: 40 })
+    expect(cumplePrerrequisitosEnPeriodo('ELE', conD2, { D1: reg('aprobada', 4) }, plan, 1, {})).toBe(true)
+  })
+
+  it('la nivelación no asignada (sin registro) no se exige; la reprobada sí', () => {
+    expect(estadoAsignatura(cat[1], {}, cat, {})).toBe('disponible')
+    expect(cumplePrerrequisitosEnPeriodo('CAL', cat, { NIV: reg('reprobada', 2.8) }, [{ n: 'P0', c: ['CAL'] }], 0, {})).toBe(false)
+    expect(
+      cumplePrerrequisitosEnPeriodo('CAL', cat, { NIV: reg('reprobada', 2.8) }, [{ n: 'P0', c: ['NIV'] }, { n: 'P1', c: ['CAL'] }], 1, {}),
+    ).toBe(true)
   })
 })

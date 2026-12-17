@@ -16,10 +16,23 @@ export interface ConfigDoc {
   disp: number
 }
 
+/** Lo que tenía una asignatura en Semestre en curso cuando se cerró el periodo. */
+export interface ArchivoAsignatura {
+  evals: Evaluacion[]
+  asist?: Asistencia
+  horario: BloqueHorario[]
+}
+
 export interface SemestreDoc {
   evals: Record<string, Evaluacion[]>
   asist: Record<string, Asistencia>
   horario: BloqueHorario[]
+  /**
+   * Semestres cerrados: periodo -> código -> lo que había. Opcional (los
+   * documentos viejos no lo tienen). Así, al repetir una asignatura, no
+   * reaparecen las evaluaciones del intento anterior.
+   */
+  archivo?: Record<string, Record<string, ArchivoAsignatura>>
 }
 
 /** Foto fija del PAPA real al cerrar un periodo — no se recalcula después aunque se editen notas viejas (regla de Hito 3). */

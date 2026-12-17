@@ -22,6 +22,7 @@ La app es 100% usable sin Firebase configurado — funciona en modo invitado con
 - **Hito 1**: paridad funcional con el prototipo — las 7 pantallas, persistencia local (IndexedDB), importador del respaldo del prototipo.
 - **Hito 2**: Firebase — Auth con Google, Firestore con offline y tiempo real, PWA instalable, Hosting.
 - **Hito 3**: faltas con fecha, notificaciones push (7 y 1 día antes de una evaluación), historial de cambios del PAPA, exportar CSV/Markdown, lector de programas (sin IA).
+- **Correcciones**: catálogo verificado contra el Acuerdo 030 de 2016 y la malla 2021; historial de intentos (PAPA art. 42 y promedio académico art. 41); redondeo art. 30; cupo art. 11; cerrar semestre con archivo; avisos de PAPA bajo y de cupo; respaldo automático antes de sobrescribir.
 
 Ver `CLAUDE.md` para las reglas de negocio y `DECISIONES.md` para decisiones técnicas tomadas sobre la marcha.
 
@@ -66,10 +67,11 @@ Para probar sin esperar días reales: en la consola de Firebase, Functions → `
 
 ```
 usuarios/{uid}                      → { displayName, email, creadoEn, metaPapa, maxCr, notaSup, cupo, adic, disp }
-usuarios/{uid}/datos/historial      → { est: Record<codigo, Registro>, actualizadoEn }
-usuarios/{uid}/datos/semestre       → { evals, asist, horario, actualizadoEn }
+usuarios/{uid}/datos/historial      → { est: Record<codigo, Registro>, actualizadoEn } — Registro = intento actual + previos[]
+usuarios/{uid}/datos/semestre       → { evals, asist, horario, archivo?: { [periodo]: { [codigo]: … } }, actualizadoEn }
 usuarios/{uid}/datos/plan           → { plan, sim, snapshotsPapa, actualizadoEn }
 usuarios/{uid}/datos/catalogo       → { custom, pre, actualizadoEn }
+usuarios/{uid}/datos/respaldo       → { fecha, datos: { config, historial, semestre, plan, catalogo } } — antes de Borrar todo/Cargar/subir
 usuarios/{uid}/fcmTokens/{token}    → { creadoEn } — un documento por dispositivo con notificaciones activadas
 ```
 

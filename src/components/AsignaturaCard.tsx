@@ -57,8 +57,8 @@ export function AsignaturaCard({
       onClick={onClick}
       className={`flex min-h-16 w-full flex-col gap-0.5 rounded-md border border-l-4 border-linea p-1.5 text-left text-xs transition-opacity ${BORDE[estado]} ${FONDO[estado]} ${anillo} ${atenuada ? 'opacity-20' : ''} ${estado === 'bloqueada' ? 'border-dashed' : ''}`}
     >
-      <span className="leading-tight font-medium">{asignatura.n}</span>
-      <span className="flex justify-between text-tinta-2">
+      <span className="leading-tight font-medium break-words hyphens-auto" lang="es">{asignatura.n}</span>
+      <span className="flex flex-wrap justify-between gap-x-1 text-tinta-2">
         <span>{asignatura.cr} cr</span>
         <span className="font-semibold text-tinta">{etiqueta}</span>
       </span>

@@ -93,7 +93,13 @@ export function useFirestoreState<T extends object>(
         // merge para no borrarlo. Los otros 4 documentos son solo de esta app: se reemplazan enteros, porque
         // Firestore con merge:true fusiona mapas anidados campo a campo y nunca borra una clave que ya no está
         // (un código de asignatura eliminado localmente reaparecería solo).
-        const escritura = clave === 'config' ? setDoc(referenciaDoc(uid, clave), cuerpo, { merge: true }) : setDoc(referenciaDoc(uid, clave), cuerpo)
+        // setDoc valida el cuerpo de forma síncrona: si lanza aquí, sin el try el bloqueo de snapshots quedaría puesto para siempre.
+        let escritura: Promise<void>
+        try {
+          escritura = clave === 'config' ? setDoc(referenciaDoc(uid, clave), cuerpo, { merge: true }) : setDoc(referenciaDoc(uid, clave), cuerpo)
+        } catch (e) {
+          escritura = Promise.reject(e)
+        }
         escritura
           .then(() => setEstado('sincronizado'))
           .catch(() => setEstado('error'))
