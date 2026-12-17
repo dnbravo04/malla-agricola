@@ -745,3 +745,31 @@ class CatalogoTest {
         assertTrue(porCodigo(BASE, "1000001")!!.unicaVez == true)
     }
 }
+
+/** Lo que mostraba el SIA el 17-dic-2026: 12 aprobados del plan + 12 de nivelación, 11 inscritos, cupo 205, adicionales 48, disponibles 37. */
+class Regla10ContrasteSiaTest {
+    private val sia = mapOf(
+        "2016635" to aprobada(4.8), "2015711" to aprobada(3.6), "1000009" to aprobada(4.3), "2015734" to aprobada(4.8),
+        "1000044" to aprobada(null, validacion = true), "1000045" to aprobada(null, validacion = true),
+        "1000046" to aprobada(null, validacion = true), "1000047" to aprobada(null, validacion = true),
+        "1000001" to reprobada(2.8),
+        "2015958" to curso(), "1000004" to curso(), "1000024" to curso(),
+    )
+
+    @Test fun `el adicional cuenta la nivelación, 2 por 24 son 48, igual que el SIA`() {
+        assertEquals(12, creditosAprobadosDelPlan(BASE, sia))
+        assertEquals(24, creditosTotalesEstudiante(BASE, sia))
+        assertEquals(48, resumenCupo(BASE, sia).adicional)
+    }
+
+    @Test fun `el cupo de créditos del SIA, 205, es el cupo menos lo consumido`() {
+        val r = resumenCupo(BASE, sia)
+        assertEquals(205, r.cupo - r.consumidos)
+    }
+
+    @Test fun `el margen de la app es 11 más que los créditos disponibles del SIA, que cuenta dos veces lo inscrito`() {
+        val r = resumenCupo(BASE, sia)
+        assertEquals(48, r.margen)
+        assertEquals(37, r.margen - 11)
+    }
+}

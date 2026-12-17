@@ -882,3 +882,33 @@ describe('regla 8/12 — umbral de créditos disciplinares y nivelación', () =>
     ).toBe(true)
   })
 })
+
+describe('regla 10 — contraste con el SIA (captura del 17-dic-2026)', () => {
+  // Lo que mostraba el SIA: 12 aprobados del plan + 12 de nivelación, 11 inscritos (2026-2S), cupo 205, adicionales 48, disponibles 37.
+  const sia = {
+    '2016635': reg('aprobada', 4.8), '2015711': reg('aprobada', 3.6), '1000009': reg('aprobada', 4.3), '2015734': reg('aprobada', 4.8),
+    '1000044': reg('aprobada', null, { val: true }), '1000045': reg('aprobada', null, { val: true }),
+    '1000046': reg('aprobada', null, { val: true }), '1000047': reg('aprobada', null, { val: true }),
+    '1000001': reg('reprobada', 2.8),
+    '2015958': reg('curso'), '1000004': reg('curso'), '1000024': reg('curso'),
+  }
+
+  it('el adicional cuenta la nivelación: 2 × 24 = 48, igual que el SIA', () => {
+    const r = resumenCupo(BASE, sia)
+    expect(creditosAprobadosDelPlan(BASE, sia)).toBe(12)
+    expect(creditosTotalesEstudiante(BASE, sia)).toBe(24)
+    expect(r.adicional).toBe(48)
+  })
+
+  it('el "cupo de créditos" del SIA (205) es el cupo menos lo consumido: 244 − 39', () => {
+    const r = resumenCupo(BASE, sia)
+    expect(r.cupo - r.consumidos).toBe(205)
+  })
+
+  it('el margen de la app es 11 más que los "créditos disponibles" del SIA (37): el SIA cuenta dos veces lo inscrito', () => {
+    const r = resumenCupo(BASE, sia)
+    const enCurso = 11
+    expect(r.margen).toBe(48)
+    expect(r.margen - enCurso).toBe(37)
+  })
+})

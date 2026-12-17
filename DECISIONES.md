@@ -138,3 +138,16 @@ Se revisó la interfaz con la skill ui-ux-pro-max. El generador de sistemas de d
 - **Android:** "En curso" era azul y "Disponible" amarillo, al revés que en la web; ahora coinciden.
 
 No se cambió ninguna regla de negocio. Pendiente: probar la app de Android en un teléfono o emulador (no se ha visto corriendo) y revisar los diálogos y formularios con TalkBack.
+
+## Contraste del cupo con el SIA
+
+Con la captura del «Resumen de créditos» del SIA del 17-dic-2026 (12 aprobados del plan + 12 de nivelación, 11 inscritos de 2026-2S, 16 de nivelación cursados) se armó el mismo estado en la app y se comparó:
+
+| | SIA | App |
+|---|---|---|
+| Aprobados del plan / con nivelación | 12 / 24 | 12 / 24 |
+| Créditos adicionales | 48 | 48 |
+| Cupo de créditos | 205 | 244 − 39 consumidos = 205 |
+| Créditos disponibles | 37 | 48 |
+
+Se resuelve la duda que estaba pendiente: **el adicional sí cuenta la nivelación** (2 × 24), así que la regla 10 no cambia. La diferencia de 11 en «disponibles» no es un error de la app: el SIA parte del cupo ya descontado lo consumido (205, que incluye lo inscrito) y le resta además todos los pendientes (168, que también incluyen lo inscrito), o sea que cuenta dos veces lo que se está cursando. El margen de la app lo cuenta una sola vez. Con materias en curso, margen de la app = «disponibles» del SIA + créditos en curso; al cerrar el periodo coinciden. No se agregó ningún ajuste fijo ni se cambió la fórmula; quedó como prueba de regresión en `logic.test.ts` y `LogicTest.kt`. Que el usuario marque o no «Ya lo comparé con mi SIA» sigue siendo decisión suya.

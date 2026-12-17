@@ -26,7 +26,7 @@ Filosofía: poco código que se entienda, no arquitectura elegante. Si dudas ent
 - **Prerrequisitos** (`FuentePrerrequisito`): los del catálogo base (`data.ts`, `Asignatura.p`) se verificaron contra el Acuerdo 030 de 2016 y son `'norma'` (la interfaz dice "norma · Acuerdo 030", nunca "SIA": el SIA puede diferir). Las asignaturas agregadas a mano son `'inferido'`. Un override en Ajustes es `'sia'` (el usuario lo revisó contra su SIA). Ver `fuentePrerrequisitos` en `logic.ts`.
 - **Horario** (`BloqueHorario.fuenteD`) y **fechas de evaluación** (`Evaluacion.fuenteF`): mismo criterio, se resuelve en el Hito 1 cuando se construya la pantalla de horario/semestre.
 
-Matemáticas básicas es de una sola oportunidad (`unicaVez`, confirmado por el estudiante): reprobada, no se repite ni bloquea Cálculo diferencial. Por verificar contra el SIA real: la base del adicional de cupo (si cuenta o no la nivelación). Ver DECISIONES.md, sección "Correcciones".
+Matemáticas básicas es de una sola oportunidad (`unicaVez`, confirmado por el estudiante): reprobada, no se repite ni bloquea Cálculo diferencial. Verificado contra el SIA real (captura del 17-dic-2026): el adicional de cupo SÍ cuenta la nivelación (2 × 24 aprobados = 48). El «cupo de créditos» del SIA (205) es el cupo menos lo consumido (244 − 39), y sus «créditos disponibles» (37) restan además los 168 pendientes, que incluyen lo inscrito: por eso, con materias en curso, el margen de la app es mayor que el del SIA por esos créditos (48 vs 37 con 11 inscritos). Se igualan al cerrar el periodo. Ver DECISIONES.md, sección "Contraste del cupo con el SIA".
 
 ## Estructura
 
