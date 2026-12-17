@@ -12,7 +12,7 @@ import { useAuth } from '../../lib/AuthContext'
 import { useAppState } from '../../storage/AppStateContext'
 import { borrarDatosLocales } from '../../storage/idb'
 import type { DatosLocales } from '../../storage/migracion'
-import { guardarRespaldo, leerRespaldo } from '../../storage/respaldo'
+import { guardarRespaldo, listarRespaldos, type Respaldo } from '../../storage/respaldo'
 import { NotificacionesToggle } from './NotificacionesToggle'
 
 export function Ajustes() {
@@ -126,22 +126,22 @@ export function Ajustes() {
     mostrarToast('Borrado. Hay un respaldo de lo anterior.')
   }
 
-  async function restaurarRespaldo() {
-    let respaldo
+  const [respaldos, setRespaldos] = useState<Respaldo[] | null>(null)
+
+  async function verRespaldos() {
     try {
-      respaldo = await leerRespaldo(uid)
+      setRespaldos(await listarRespaldos(uid))
     } catch {
-      mostrarToast('No se pudo leer el respaldo — revisa tu conexión')
-      return
+      mostrarToast('No se pudieron leer los respaldos — revisa tu conexión')
     }
-    if (!respaldo) {
-      mostrarToast('Todavía no hay ningún respaldo')
-      return
-    }
+  }
+
+  async function restaurarRespaldo(respaldo: Respaldo) {
     const fecha = new Date(respaldo.fecha).toLocaleString('es-CO')
-    if (!confirm(`¿Restaurar el respaldo del ${fecha}? Lo que tienes ahora pasa a ser el respaldo (puedes volver a cambiarlos).`)) return
+    if (!confirm(`¿Restaurar el respaldo del ${fecha}? Lo que tienes ahora se guarda como un respaldo nuevo.`)) return
     await guardarRespaldo(uid, estadoActual())
     reemplazarTodo(respaldo.datos)
+    setRespaldos(null)
     mostrarToast('Respaldo restaurado')
   }
 
@@ -378,18 +378,37 @@ export function Ajustes() {
           <button type="button" onClick={importarPrototipo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
             Cargar el JSON de abajo
           </button>
-          <button type="button" onClick={restaurarRespaldo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
-            Restaurar el respaldo anterior
+          <button type="button" onClick={verRespaldos} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+            Ver respaldos automáticos
           </button>
           <button type="button" onClick={borrarTodo} className="rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido">
             Borrar todo
           </button>
         </div>
+        {respaldos && (
+          <div className="mt-2 rounded-md bg-papel-2 p-2.5 text-sm">
+            {respaldos.length === 0 ? (
+              <p className="text-tinta-2">Todavía no hay respaldos: se crean solos antes de Borrar todo, Cargar o restaurar.</p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {respaldos.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-2">
+                    <span>{new Date(r.fecha).toLocaleString('es-CO')}</span>
+                    <span className="text-xs text-tinta-2">{Object.keys(r.datos.historial).length} asignaturas en el historial</span>
+                    <button type="button" onClick={() => restaurarRespaldo(r)} className="ml-auto rounded-md border border-tinta px-2.5 py-1 text-xs">
+                      Restaurar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <p className="mt-2 text-xs text-tinta-2">
           "Cargar" acepta tanto un respaldo de esta app como el JSON exportado del prototipo original — las fechas y
           días del prototipo quedan marcados como inferidos. Antes de "Cargar" y de "Borrar todo" se guarda
-          automáticamente un respaldo de lo que había ({usuario ? 'en tu cuenta' : 'en este dispositivo'}); "Restaurar"
-          lo intercambia con lo actual.
+          automáticamente un respaldo de lo que había ({usuario ? 'en tu cuenta' : 'en este dispositivo'}); se guardan los
+          últimos 5, y al restaurar uno, lo actual queda como respaldo nuevo.
         </p>
         <textarea
           value={json}
