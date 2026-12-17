@@ -66,7 +66,7 @@ fun NotasScreen(estado: EstadoApp, catalogo: List<Asignatura>, cupo: ResumenCupo
                     Text("${i.per.ifEmpty { "sin periodo" }} · ${f.asignatura.cr} cr${if (!f.actual) " · intento anterior" else ""}", fontSize = 12.sp, color = Paleta.tinta2)
                 }
                 val (fondo, color) = when (i.e) {
-                    EstadoRegistro.aprobada -> Paleta.brote2 to Paleta.brote
+                    EstadoRegistro.aprobada -> Paleta.brote2 to Paleta.broteTxt
                     EstadoRegistro.reprobada -> Paleta.oxido2 to Paleta.oxido
                     EstadoRegistro.curso -> Paleta.riego2 to Paleta.riego
                     EstadoRegistro.cancelada -> Paleta.piedra2 to Paleta.tinta2

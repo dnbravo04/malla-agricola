@@ -42,7 +42,7 @@ function Contenido({ tab, onCambiarTab }: { tab: TabId; onCambiarTab: (t: TabId)
           <h1 className="text-xl font-semibold">Ingeniería Agrícola — plan 2016 (Acuerdo 30)</h1>
           <p className="text-xs text-tinta-2">UNAL Bogotá · 180 créditos del plan + 16 de nivelación</p>
         </div>
-        <div className="ml-auto flex items-start gap-8">
+        <div className="flex w-full flex-col gap-3 sm:ml-auto sm:w-auto sm:flex-row sm:items-start sm:gap-8">
           <Kpis papa={resultadoPapa.papa} aprobados={aprobados} enCurso={enCurso} pendientes={180 - aprobados} margenCupo={cupo.margen} cupoEstimado={!config.valor.cupoCalibrado} proxima={proxima ?? undefined} />
           <CuentaHeader />
         </div>

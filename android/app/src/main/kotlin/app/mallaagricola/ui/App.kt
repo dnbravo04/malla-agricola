@@ -89,11 +89,11 @@ private fun Encabezado(papa: Double?, aprobados: Int, margen: Int, cupoEstimado:
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Paleta.tinta)
+            .background(Paleta.encabezado)
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Text("Ingeniería Agrícola — UNAL", color = Paleta.papel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("Ingeniería Agrícola — UNAL", color = Paleta.sobreEncabezado, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
             Kpi(fmtPapa(papa), "PAPA")
             Kpi("$aprobados/180", "créditos")
@@ -105,7 +105,7 @@ private fun Encabezado(papa: Double?, aprobados: Int, margen: Int, cupoEstimado:
 @Composable
 private fun Kpi(valor: String, etiqueta: String) {
     Column {
-        Text(valor, color = Paleta.papel, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(etiqueta, color = Paleta.piedra, fontSize = 11.sp)
+        Text(valor, color = Paleta.sobreEncabezado, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(etiqueta, color = Paleta.sobreEncabezado2, fontSize = 11.sp)
     }
 }

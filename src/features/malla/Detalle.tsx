@@ -96,7 +96,7 @@ function FormularioRegistro({
         id="d-estado"
         value={estadoSel}
         onChange={(e) => cambiarEstado(e.target.value as '' | EstadoEditable)}
-        className="rounded border border-linea bg-white px-1.5 py-1"
+        className="rounded border border-linea bg-blanco px-1.5 py-1"
       >
         <option value="">{registro?.previos?.length ? 'Sin cursar (borra este intento)' : 'Sin cursar'}</option>
         <option value="curso">En curso</option>
@@ -278,7 +278,7 @@ export function Detalle({ codigo }: { codigo: string }) {
                     const e = historial.valor[p]?.e
                     const enPlan = plan.valor.plan.some((s) => s.c.includes(p))
                     const noExigible = nivelacionNoExigible(p, todas, historial.valor)
-                    const color = e === 'aprobada' || noExigible ? 'text-brote' : e === 'curso' ? 'text-sol' : e === 'reprobada' ? 'text-oxido' : enPlan ? 'text-plan' : 'text-piedra'
+                    const color = e === 'aprobada' || noExigible ? 'text-brote-txt' : e === 'curso' ? 'text-sol-txt' : e === 'reprobada' ? 'text-oxido' : enPlan ? 'text-plan-txt' : 'text-piedra-txt'
                     const etiqueta = noExigible ? (e ? 'una sola oportunidad: no se exige' : 'no te la asignaron') : e === 'aprobada' ? 'aprobada' : e === 'curso' ? 'en curso' : e === 'reprobada' ? 'reprobada' : enPlan ? 'planeada' : 'pendiente'
                     return (
                       <span key={p} className={color}>

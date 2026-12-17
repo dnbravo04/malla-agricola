@@ -1,9 +1,9 @@
 import type { EstadoAsignatura } from '../domain/types'
 
 const CONFIG: Record<EstadoAsignatura, { texto: string; clase: string }> = {
-  aprobada: { texto: 'Aprobada', clase: 'bg-brote-2 text-brote' },
+  aprobada: { texto: 'Aprobada', clase: 'bg-brote-2 text-brote-txt' },
   reprobada: { texto: 'Reprobada', clase: 'bg-oxido-2 text-oxido' },
-  curso: { texto: 'En curso', clase: 'bg-sol-2 text-sol' },
+  curso: { texto: 'En curso', clase: 'bg-sol-2 text-sol-txt' },
   cancelada: { texto: 'Cancelada', clase: 'bg-piedra-2 text-tinta-2' },
   disponible: { texto: 'Disponible', clase: 'bg-riego-2 text-riego' },
   bloqueada: { texto: 'Bloqueada', clase: 'bg-piedra-2 text-tinta-2' },

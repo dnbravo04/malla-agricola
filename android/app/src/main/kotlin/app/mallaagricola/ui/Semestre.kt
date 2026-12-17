@@ -108,7 +108,7 @@ private fun TarjetaEnCurso(x: Asignatura, evals: List<Evaluacion>, metaPapa: Dou
 
             if (evals.isNotEmpty()) {
                 if (!pesosValidos(evals)) {
-                    Text("Los pesos suman ${r.pesoTotal.toInt()}%, deberían sumar 100 (no se bloquea, solo se advierte).", fontSize = 12.sp, color = Paleta.sol)
+                    Text("Los pesos suman ${r.pesoTotal.toInt()}%, deberían sumar 100 (no se bloquea, solo se advierte).", fontSize = 12.sp, color = Paleta.solTxt)
                 }
                 r.promedioEvaluado?.let { Text("Promedio de lo evaluado: ${fmtPapa(it)}", fontSize = 13.sp) }
                 Necesidad("3.0", p.notaRequerida3, r.pesoRestante)
@@ -137,7 +137,7 @@ private fun Necesidad(objetivo: String, requerida: Double?, pesoRestante: Double
         ClaseNecesidad.pendiente -> "Para $objetivo necesitas ${fmtPapa(redondearCentesima(requerida))} en el ${pesoRestante.toInt()}% restante."
     }
     val color = when (claseNecesidad(requerida)) {
-        ClaseNecesidad.asegurado -> Paleta.brote
+        ClaseNecesidad.asegurado -> Paleta.broteTxt
         ClaseNecesidad.no_alcanza -> Paleta.oxido
         ClaseNecesidad.pendiente -> Paleta.tinta
     }

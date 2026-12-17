@@ -120,3 +120,15 @@ La web (PWA) sigue publicada y funcionando; la app nativa es un segundo cliente 
 **Migración de invitado a cuenta: nunca automática, igual que la web.** Los datos del teléfono siguen en sus archivos aunque se inicie sesión; Ajustes ofrece subirlos, advierte si la cuenta ya tiene historial y guarda antes una copia de lo que hay en la nube en `usuarios/{uid}/respaldos/{fecha}` (últimos 5, mismo formato que la web). Cerrar sesión vuelve al modo invitado sin borrar nada.
 
 **Pendientes de la app:** ver la lista de respaldos y restaurar uno (hoy solo se guardan; se restauran desde la web), notificaciones push (FCM nativo, reutilizando `fcmTokens` y la Cloud Function), Planeador, Horario y fechas, Optativas, y una llave de firma propia si algún día se quiere un APK de release (el SHA-1 registrado es el de depuración de este equipo: compilar en otro equipo exige registrar su SHA-1).
+
+## Rediseño visual (web y Android)
+
+Se revisó la interfaz con la skill ui-ux-pro-max. El generador de sistemas de diseño propuso un patrón de landing (hero + testimonios) que no aplica a una app de seguimiento personal, así que **se conservó la identidad actual** (paleta agrícola, Instrument Sans) y se aplicaron solo las reglas de accesibilidad, contraste y toque que la revisión encontró incumplidas:
+
+- **Contraste AA (4.5:1).** Medido: "En curso" 2.45:1, "Aprobada" 3.99:1, "inferido" 2.45:1, lo no disponible 2.30:1. Se añadieron variantes de texto (`brote-txt`, `sol-txt`, `plan-txt`, `piedra-txt`) y los colores base quedan para bordes, barras y fondos. Todos los pares de texto/fondo pasan 4.5:1, en claro y en oscuro.
+- **Modo oscuro** siguiendo el tema del sistema, con los mismos tokens (web: `prefers-color-scheme`; Android: `values-night` + `Paleta.oscuro`). La banda de arriba de Android es oscura en los dos temas.
+- **Foco visible** con anillo, `cursor: pointer`, transiciones de 150 ms y `prefers-reduced-motion` respetado (web).
+- **Objetivos táctiles de 44 px** en pantallas táctiles (de 113 controles medidos en móvil, 64 estaban por debajo de 40 px). Las pestañas pasaron de tres filas a una sola fila deslizable y fija arriba; los créditos por tipología van en dos columnas en móvil.
+- **Android:** "En curso" era azul y "Disponible" amarillo, al revés que en la web; ahora coinciden.
+
+No se cambió ninguna regla de negocio. Pendiente: probar la app de Android en un teléfono o emulador (no se ha visto corriendo) y revisar los diálogos y formularios con TalkBack.

@@ -95,7 +95,7 @@ export function Semestre() {
               <p className="mt-1.5 text-sm text-tinta-2">Los pesos suman {pr.pesoTotal}%, deberían sumar 100.</p>
             )}
             {pr.pesoTotal === 100 && pr.pesoRestante > 0 && (
-              <p className={`mt-1.5 text-sm ${clase3 === 'no_alcanza' ? 'text-oxido' : clase3 === 'asegurado' ? 'text-brote' : ''}`}>
+              <p className={`mt-1.5 text-sm ${clase3 === 'no_alcanza' ? 'text-oxido' : clase3 === 'asegurado' ? 'text-brote-txt' : ''}`}>
                 {clase3 === 'no_alcanza' && `Ya no alcanzas el 3.0: necesitarías ${fmt(pr.notaRequerida3)} en el ${pr.pesoRestante}% restante.`}
                 {clase3 === 'asegurado' &&
                   `Ya tienes asegurado el 3.0. Para cerrar en ${config.valor.metaPapa.toFixed(1)} necesitas ${

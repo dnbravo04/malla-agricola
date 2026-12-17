@@ -31,7 +31,7 @@ export function CuentaHeader() {
   const estado = peorEstado([config.estado, historial.estado, semestre.estado, plan.estado, catalogo.estado])
 
   return (
-    <div className="flex flex-col items-end gap-1 text-sm">
+    <div className="flex flex-col items-start gap-1 text-sm sm:items-end">
       <div className="flex items-center gap-2">
         {usuario ? (
           <>
@@ -39,7 +39,7 @@ export function CuentaHeader() {
             <button
               type="button"
               onClick={() => cerrarSesion()}
-              className="rounded-md border border-linea px-2.5 py-1 text-xs text-tinta-2"
+              className="whitespace-nowrap rounded-md border border-linea px-3 py-1.5 text-sm text-tinta-2 hover:border-tinta-2 hover:text-tinta"
             >
               Cerrar sesión
             </button>
@@ -49,7 +49,7 @@ export function CuentaHeader() {
             <button
               type="button"
               onClick={() => iniciarSesionConGoogle().catch(() => mostrarToast('No se pudo iniciar sesión'))}
-              className="rounded-md border border-tinta px-2.5 py-1 text-xs"
+              className="whitespace-nowrap rounded-md border border-tinta px-3 py-1.5 text-sm hover:bg-papel-2"
             >
               Iniciar sesión con Google
             </button>
