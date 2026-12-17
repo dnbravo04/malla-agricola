@@ -8,6 +8,8 @@ import app.mallaagricola.domain.ConfigDoc
 import app.mallaagricola.domain.EstadoApp
 import app.mallaagricola.domain.Evaluacion
 import app.mallaagricola.domain.Intento
+import app.mallaagricola.domain.PlanDoc
+import app.mallaagricola.domain.SemestreDoc
 import app.mallaagricola.domain.Seccion
 import app.mallaagricola.domain.cerrarSemestre
 import app.mallaagricola.domain.con
@@ -122,6 +124,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val (historial, semestre) = cerrarSemestre(e.historial, e.semestre, periodo, cierres)
         e.copy(historial = historial, semestre = semestre)
     }
+
+    fun editarPlan(cambio: (PlanDoc) -> PlanDoc) = actualizar { e -> e.copy(plan = cambio(e.plan)) }
+
+    fun editarSemestre(cambio: (SemestreDoc) -> SemestreDoc) = actualizar { e -> e.copy(semestre = cambio(e.semestre)) }
 
     fun configurar(cambio: (ConfigDoc) -> ConfigDoc) = actualizar { e -> e.copy(config = cambio(e.config)) }
 
