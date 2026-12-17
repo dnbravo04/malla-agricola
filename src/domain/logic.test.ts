@@ -673,6 +673,25 @@ describe('puntosGraficaPapa', () => {
     expect(puntos[1].v).toBeCloseTo((28 + 3 * 2.0) / 11, 6)
     expect(puntos[2]).toEqual({ n: '2027-1S', v: (34 + 3 * 4.0) / 14, real: false })
   })
+
+  it('un periodo con materias cerradas y en curso da un solo punto (proyectado)', () => {
+    const catalogo: Asignatura[] = [
+      { c: 'A', n: 'A', cr: 3, k: 'FO', s: 1, p: [] },
+      { c: 'B', n: 'B', cr: 3, k: 'FO', s: 1, p: [] },
+      { c: 'C', n: 'C', cr: 3, k: 'FO', s: 1, p: [] },
+    ]
+    const historial: Historial = {
+      A: reg('aprobada', 4.0, { per: '2026-1S' }),
+      B: reg('reprobada', 2.0, { per: '2026-2S' }),
+      C: reg('curso', null, { per: '2026-2S' }),
+    }
+    const puntos = puntosGraficaPapa(catalogo, historial, [], 4.0)
+    expect(puntos.map((p) => [p.n, p.real])).toEqual([
+      ['2026-1S', true],
+      ['2026-2S', false],
+    ])
+    expect(puntos[1].v).toBeCloseTo((4 + 2 + 4) / 3, 6)
+  })
 })
 
 describe('prerrequisitos: catálogo siempre inferido, override del usuario lo vuelve confirmado', () => {

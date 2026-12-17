@@ -825,6 +825,9 @@ export function puntosGraficaPapa(
       w2 += x.cr
     }
     const periodo = enCurso.map((x) => historial[x.c]?.per).find(Boolean) ?? 'en curso'
+    // Si el periodo abierto ya tiene asignaturas cerradas, sus notas reales ya están en la suma:
+    // se reemplaza ese punto por uno solo proyectado, en vez de dos con la misma etiqueta.
+    if (puntos[puntos.length - 1]?.n === periodo) puntos.pop()
     puntos.push({ n: periodo, v: w2 ? s2 / w2 : 0, real: false })
     suma = s2
     creditos = w2
