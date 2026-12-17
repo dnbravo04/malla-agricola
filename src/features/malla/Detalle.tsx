@@ -10,10 +10,11 @@ import {
   porCodigo,
   prerrequisitos,
   profundidad,
+  registrarIntento,
   sePuedePlanear,
   siguienteNombrePeriodo,
 } from '../../domain/logic'
-import type { EstadoAsignatura, Registro } from '../../domain/types'
+import type { EstadoAsignatura, Intento, Registro } from '../../domain/types'
 
 type EstadoEditable = Registro['e']
 import { useAppState } from '../../storage/AppStateContext'
@@ -39,7 +40,7 @@ interface ValoresFormulario {
 // Firma por valor del registro: si cambia (otra pestaña, Firestore, Cerrar semestre) el
 // formulario se vuelve a montar con los datos nuevos; si llega un snapshot idéntico, no.
 function firmaRegistro(r: Registro | undefined): string {
-  return r ? [r.e, r.g, r.per, r.val ? 1 : 0].join('|') : '-'
+  return r ? [r.e, r.g, r.per, r.val ? 1 : 0, r.previos?.length ?? 0].join('|') : '-'
 }
 
 function FormularioRegistro({
@@ -132,7 +133,9 @@ export function Detalle({ codigo }: { codigo: string }) {
     if (!estadoSel) {
       historial.set((prev) => {
         const copia = { ...prev }
-        delete copia[codigo]
+        const anterior = registrarIntento(prev[codigo], null)
+        if (anterior) copia[codigo] = anterior
+        else delete copia[codigo]
         return copia
       })
       mostrarToast('Guardado')
@@ -143,8 +146,9 @@ export function Detalle({ codigo }: { codigo: string }) {
     if (gg != null && !validacion && estadoSel !== 'curso') {
       ee = gg >= 3 ? 'aprobada' : 'reprobada'
     }
-    const nuevo: Registro = { e: ee, g: validacion ? null : gg, per: periodo, val: validacion }
-    historial.set((prev) => ({ ...prev, [codigo]: nuevo }))
+    const nuevo: Intento = { e: ee, g: validacion ? null : gg, per: periodo }
+    if (validacion) nuevo.val = true
+    historial.set((prev) => ({ ...prev, [codigo]: registrarIntento(prev[codigo], nuevo)! }))
     // Solo sale del plan si ya no hay que cursarla; una reprobada o cancelada se queda para repetirla.
     if (!sePuedePlanear(nuevo)) {
       plan.set((prev) => ({ ...prev, plan: prev.plan.map((s) => ({ ...s, c: s.c.filter((c) => c !== codigo) })) }))
@@ -189,6 +193,13 @@ export function Detalle({ codigo }: { codigo: string }) {
         <p className="mt-2 text-sm">
           <b>{TEXTO_ESTADO[estado]}</b> {x.nota && <span className="text-tinta-2">{x.nota}</span>}
         </p>
+        {registro?.previos?.length ? (
+          <p className="mt-1 text-xs text-tinta-2">
+            Intentos anteriores:{' '}
+            {registro.previos.map((i) => `${i.per || 's. f.'} ${i.e}${i.g != null ? ` ${i.g.toFixed(1)}` : ''}`).join(' · ')}. Cuentan en el
+            PAPA y en el cupo.
+          </p>
+        ) : null}
 
         {reqs.length > 0 ? (
           <div className="mt-2">

@@ -6,6 +6,7 @@ import type {
   Evaluacion,
   Fuente,
   Historial,
+  Intento,
   Registro,
   SemestrePlan,
 } from './types'
@@ -43,6 +44,47 @@ export function sePuedePlanear(registro: Registro | undefined): boolean {
   return !registro || registro.e === 'reprobada' || registro.e === 'cancelada'
 }
 
+// ---------- intentos (art. 41 y 42) ----------
+
+function cerrado(i: Intento): boolean {
+  return i.e === 'aprobada' || i.e === 'reprobada' || i.e === 'cancelada'
+}
+
+function sinPrevios(r: Registro): Intento {
+  const i: Intento = { e: r.e, g: r.g, per: r.per }
+  if (r.val) i.val = true
+  return i
+}
+
+/** Todos los intentos de una asignatura, del más viejo al actual. */
+export function intentos(registro: Registro | undefined): Intento[] {
+  return registro ? [...(registro.previos ?? []), sinPrevios(registro)] : []
+}
+
+/** Nota definitiva que cuenta para el promedio, o null (en curso, cancelada, validación sin nota). */
+export function notaDefinitiva(i: Intento): number | null {
+  return (i.e === 'aprobada' || i.e === 'reprobada') && i.g != null ? i.g : null
+}
+
+/**
+ * Registra un intento nuevo encima del registro anterior. Si el anterior era
+ * un intento cerrado de otro periodo, pasa a `previos`; si es del mismo
+ * periodo (o estaba en curso) se corrige en su lugar. `null` = "sin cursar":
+ * borra el intento actual y, si había uno previo, ese vuelve a ser el actual.
+ */
+export function registrarIntento(anterior: Registro | undefined, nuevo: Intento | null): Registro | undefined {
+  const previos = [...(anterior?.previos ?? [])]
+  if (nuevo == null) {
+    const ultimo = previos.pop()
+    if (!ultimo) return undefined
+    return previos.length ? { ...ultimo, previos } : { ...ultimo }
+  }
+  if (anterior && cerrado(anterior) && anterior.per && anterior.per !== nuevo.per) {
+    previos.push(sinPrevios(anterior))
+  }
+  return previos.length ? { ...nuevo, previos } : { ...nuevo }
+}
+
 // ---------- regla 5: aprobación ----------
 
 export function estaAprobada(nota: number): boolean {
@@ -58,8 +100,9 @@ export interface ResultadoPapa {
 }
 
 /**
- * PAPA ponderado por créditos sobre aprobadas y reprobadas con nota numérica
- * (reglas 1 y 5). Las aprobadas por validación (sin nota) no entran (regla 2).
+ * PAPA ponderado por créditos sobre todas las definitivas de todos los
+ * intentos, aprobadas y reprobadas (reglas 1 y 5; art. 42). Las aprobadas
+ * por validación sin nota no entran (regla 2).
  * Si se pasa `extra` (nota proyectada por código), se usa para las que están
  * en curso y no tienen nota real todavía — así se puede calcular tanto el
  * PAPA real como el PAPA proyectado (regla 3) con la misma función.
@@ -74,13 +117,55 @@ export function papa(
   for (const x of catalogo) {
     const d = historial[x.c]
     if (!d) continue
-    let g: number | null = (d.e === 'aprobada' || d.e === 'reprobada') && d.g != null ? d.g : null
-    if (g == null && extra && extra[x.c] != null) g = extra[x.c]
+    for (const i of d.previos ?? []) {
+      const g = notaDefinitiva(i)
+      if (g != null) {
+        suma += g * x.cr
+        creditos += x.cr
+      }
+    }
+    let g = notaDefinitiva(d)
+    if (g == null && d.e === 'curso' && extra && extra[x.c] != null) g = extra[x.c]
     if (g == null) continue
     suma += g * x.cr
     creditos += x.cr
   }
   return { papa: creditos ? suma / creditos : null, creditos, suma }
+}
+
+/** Promedio académico (art. 41): solo la última definitiva de cada asignatura. */
+export function promedioAcademico(catalogo: Asignatura[], historial: Historial): ResultadoPapa {
+  let suma = 0
+  let creditos = 0
+  for (const x of catalogo) {
+    const g = intentos(historial[x.c])
+      .map(notaDefinitiva)
+      .filter((n) => n != null)
+      .pop()
+    if (g == null) continue
+    suma += g * x.cr
+    creditos += x.cr
+  }
+  return { papa: creditos ? suma / creditos : null, creditos, suma }
+}
+
+export interface FilaHistorial {
+  asignatura: Asignatura
+  intento: Intento
+  /** Es el intento vigente (el último). */
+  actual: boolean
+}
+
+/** Una fila por intento, ordenadas por periodo y semestre sugerido: para la tabla de Notas y los exportadores. */
+export function filasHistorial(catalogo: Asignatura[], historial: Historial): FilaHistorial[] {
+  const filas: FilaHistorial[] = []
+  for (const x of catalogo) {
+    const todos = intentos(historial[x.c])
+    todos.forEach((intento, i) => filas.push({ asignatura: x, intento, actual: i === todos.length - 1 }))
+  }
+  return filas.sort(
+    (a, b) => (a.intento.per || '').localeCompare(b.intento.per || '') || a.asignatura.s - b.asignatura.s,
+  )
 }
 
 // ---------- regla 4: dos contadores de créditos ----------
@@ -226,18 +311,16 @@ export function perdidoPorFaltas(faltasUsadas: number, faltasMax: number): boole
 
 /**
  * Créditos aún pendientes por aprobar, para efectos de cupo: lo que falta de
- * los 180 del plan, más los créditos de asignaturas actualmente reprobadas o
- * canceladas (ya consumieron un cupo y van a volver a consumir otro al
- * repetirse). No reconstruye el historial completo de intentos: si una
- * asignatura ya reprobada se vuelve a aprobar, el consumo de ese intento
- * fallido deja de contarse aquí — ver DECISIONES.md.
+ * los 180 del plan, más los créditos de cada intento reprobado o cancelado
+ * (el actual y los de `previos`): ya consumieron cupo aparte del avance.
  */
 export function creditosPendientesPorAprobar(catalogo: Asignatura[], historial: Historial): number {
   const restantesDelPlan = 180 - creditosAprobadosDelPlan(catalogo, historial)
   let porRepetir = 0
   for (const x of catalogo) {
-    const e = historial[x.c]?.e
-    if (e === 'reprobada' || e === 'cancelada') porRepetir += x.cr
+    for (const i of intentos(historial[x.c])) {
+      if (i.e === 'reprobada' || i.e === 'cancelada') porRepetir += x.cr
+    }
   }
   return restantesDelPlan + porRepetir
 }
@@ -563,12 +646,18 @@ export function papaFinal(
   for (const x of catalogo) {
     const d = historial[x.c]
     if (!d) continue
-    let g: number | null = null
-    if (overrideNotas?.[x.c] != null) g = overrideNotas[x.c]
-    else if ((d.e === 'aprobada' || d.e === 'reprobada') && d.g != null) g = d.g
-    else if (d.e === 'curso') {
+    for (const i of d.previos ?? []) {
+      const g = notaDefinitiva(i)
+      if (g != null) {
+        suma += g * x.cr
+        creditos += x.cr
+      }
+    }
+    let g = notaDefinitiva(d)
+    // El escenario solo cambia lo que aún no tiene nota: una definitiva cerrada no se simula.
+    if (d.e === 'curso') {
       const resumen = resumenEvaluaciones(evaluacionesPorCodigo[x.c] ?? [])
-      g = resumen.promedioEvaluado ?? notaSup
+      g = overrideNotas?.[x.c] ?? resumen.promedioEvaluado ?? notaSup
     }
     if (g == null) continue
     suma += g * x.cr
@@ -606,23 +695,23 @@ export function puntosGraficaPapa(
   notaSup: number,
   evaluacionesPorCodigo: Record<string, Evaluacion[]> = {},
 ): PuntoPapa[] {
-  const periodos = [
-    ...new Set(
-      Object.values(historial)
-        .filter((d) => d.per && d.g != null && (d.e === 'aprobada' || d.e === 'reprobada'))
-        .map((d) => d.per),
-    ),
-  ].sort()
+  const conNota: { per: string; g: number; cr: number }[] = []
+  for (const x of catalogo) {
+    for (const i of intentos(historial[x.c])) {
+      const g = notaDefinitiva(i)
+      if (g != null && i.per) conNota.push({ per: i.per, g, cr: x.cr })
+    }
+  }
+  const periodos = [...new Set(conNota.map((d) => d.per))].sort()
 
   const puntos: PuntoPapa[] = []
   let suma = 0
   let creditos = 0
   for (const periodo of periodos) {
-    for (const x of catalogo) {
-      const d = historial[x.c]
-      if (d && d.per === periodo && d.g != null && (d.e === 'aprobada' || d.e === 'reprobada')) {
-        suma += d.g * x.cr
-        creditos += x.cr
+    for (const d of conNota) {
+      if (d.per === periodo) {
+        suma += d.g * d.cr
+        creditos += d.cr
       }
     }
     puntos.push({ n: periodo, v: creditos ? suma / creditos : 0, real: true })

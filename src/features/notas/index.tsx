@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import type { SnapshotPapa } from '../../domain/documentos'
-import { catalogoCompleto, notasProyectadas, papa, papaFinal, puntosGraficaPapa } from '../../domain/logic'
+import { EstadoBadge } from '../../components/EstadoBadge'
+import {
+  catalogoCompleto,
+  filasHistorial,
+  notasProyectadas,
+  papa,
+  papaFinal,
+  promedioAcademico,
+  puntosGraficaPapa,
+} from '../../domain/logic'
 import { useAppState } from '../../storage/AppStateContext'
 import { PapaChart } from './PapaChart'
 
@@ -16,16 +25,7 @@ export function Notas() {
   const h = historial.valor
 
   const p = papa(todas, h)
-  let sumaAprobadas = 0
-  let creditosAprobadas = 0
-  for (const x of todas) {
-    const d = h[x.c]
-    if (d?.e === 'aprobada' && d.g != null) {
-      sumaAprobadas += d.g * x.cr
-      creditosAprobadas += x.cr
-    }
-  }
-  const soloAprobadas = creditosAprobadas ? sumaAprobadas / creditosAprobadas : null
+  const pa = promedioAcademico(todas, h)
 
   const extra = notasProyectadas(todas, h, semestre.valor.evals)
   const hayProyeccion = Object.keys(extra).length > 0
@@ -45,13 +45,12 @@ export function Notas() {
   else mensaje = `Para cerrar el semestre en ${meta.toFixed(1)} necesitas un ponderado de ${fmt(necesita)} en tus ${creditosEnCurso} créditos en curso.`
 
   function creditosParaMeta(promedioFuturo: number): number {
+    if (promedioFuturo <= meta) return meta * p.creditos - p.suma > 0 ? Infinity : 0
     const r = (meta * p.creditos - p.suma) / (promedioFuturo - meta)
     return r > 0 ? Math.ceil(r) : 0
   }
 
-  const filasHistorial = todas
-    .filter((x) => h[x.c])
-    .sort((a, b) => (h[a.c].per || '').localeCompare(h[b.c].per || '') || a.s - b.s)
+  const filas = filasHistorial(todas, h)
 
   const puntos = puntosGraficaPapa(todas, h, plan.valor.plan, config.valor.notaSup, semestre.valor.evals)
 
@@ -72,10 +71,10 @@ export function Notas() {
           <h2 className="text-base font-semibold">Promedios</h2>
           <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
             <div>
-              <b className="block text-lg">{fmt(p.papa)}</b>PAPA actual ({p.creditos} cr)
+              <b className="block text-lg">{fmt(p.papa)}</b>PAPA ({p.creditos} cr)
             </div>
             <div>
-              <b className="block text-lg">{fmt(soloAprobadas)}</b>solo aprobadas ({creditosAprobadas} cr)
+              <b className="block text-lg">{fmt(pa.papa)}</b>promedio académico ({pa.creditos} cr)
             </div>
             {hayProyeccion && (
               <div>
@@ -87,7 +86,9 @@ export function Notas() {
             </div>
           </div>
           <p className="mt-2 text-xs text-tinta-2">
-            El PAPA pondera por créditos e incluye reprobadas. Las validaciones no tienen nota y no entran.
+            PAPA (art. 42): todas las definitivas de todas las veces que cursaste cada asignatura, reprobadas incluidas.
+            Promedio académico (art. 41): solo la última definitiva de cada una. Las validaciones sin nota no entran en
+            ninguno.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-papel-2 pt-2.5">
             <input
@@ -118,8 +119,10 @@ export function Notas() {
               {METAS_TABLA.map((g) => (
                 <tr key={g} className="border-t border-papel-2">
                   <td className="py-1">{g.toFixed(1)}</td>
-                  <td className="py-1 text-right">{creditosParaMeta(g)}</td>
-                  <td className="py-1 text-right">{Math.ceil(creditosParaMeta(g) / config.valor.maxCr)}</td>
+                  <td className="py-1 text-right">{Number.isFinite(creditosParaMeta(g)) ? creditosParaMeta(g) : 'no alcanza'}</td>
+                  <td className="py-1 text-right">
+                    {Number.isFinite(creditosParaMeta(g)) ? Math.ceil(creditosParaMeta(g) / config.valor.maxCr) : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -139,7 +142,7 @@ export function Notas() {
 
         <div className="rounded-lg border border-linea bg-blanco p-3.5">
           <h2 className="text-base font-semibold">Historial con nota</h2>
-          {filasHistorial.length === 0 ? (
+          {filas.length === 0 ? (
             <p className="mt-1.5 text-sm text-tinta-2">Todavía no has registrado ninguna asignatura.</p>
           ) : (
             <table className="mt-2 w-full text-sm">
@@ -147,21 +150,24 @@ export function Notas() {
                 <tr className="text-left text-xs text-tinta-2">
                   <th className="pb-1 font-medium">Asignatura</th>
                   <th className="pb-1 font-medium">Periodo</th>
+                  <th className="pb-1 font-medium">Estado</th>
                   <th className="pb-1 text-right font-medium">Cr</th>
                   <th className="pb-1 text-right font-medium">Nota</th>
                 </tr>
               </thead>
               <tbody>
-                {filasHistorial.map((x) => {
-                  const d = h[x.c]
+                {filas.map(({ asignatura: x, intento: d, actual }) => {
                   const borde =
                     d.e === 'aprobada' ? 'border-l-brote' : d.e === 'reprobada' ? 'border-l-oxido' : d.e === 'curso' ? 'border-l-sol' : 'border-l-piedra'
                   return (
-                    <tr key={x.c} className={`border-t border-l-2 border-papel-2 ${borde}`}>
+                    <tr key={`${x.c}-${d.per}-${actual}`} className={`border-t border-l-2 border-papel-2 ${borde}`}>
                       <td className="py-1 pl-1.5">{x.n}</td>
                       <td className="py-1">{d.per}</td>
+                      <td className="py-1">
+                        <EstadoBadge estado={d.e} />
+                      </td>
                       <td className="py-1 text-right">{x.cr}</td>
-                      <td className="py-1 text-right">{d.val ? 'suf.' : d.e === 'curso' ? 'en curso' : fmt(d.g)}</td>
+                      <td className="py-1 text-right">{d.g != null ? fmt(d.g) : d.val ? 'suf.' : '—'}</td>
                     </tr>
                   )
                 })}

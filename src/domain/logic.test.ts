@@ -19,9 +19,12 @@ import {
   estadoAsignatura,
   estaAprobada,
   faltasMaximas,
+  filasHistorial,
   fuentePrerrequisitos,
   papa,
   papaFinal,
+  promedioAcademico,
+  registrarIntento,
   perdidoPorFaltas,
   pesosValidos,
   prerrequisitos,
@@ -62,6 +65,76 @@ describe('regla 1 — PAPA pondera por créditos y las reprobadas arrastran', ()
     const r = papa(catalogo, historial)
     expect(r.creditos).toBe(7)
     expect(r.papa).toBeCloseTo((4 * 5.0 + 3 * 2.0) / 7, 6)
+  })
+})
+
+describe('regla 1 — intentos: el PAPA usa todos (art. 42), el promedio académico el último (art. 41)', () => {
+  const catalogo: Asignatura[] = [
+    { c: 'CAL', n: 'Cálculo diferencial', cr: 4, k: 'FO', s: 1, p: [] },
+    { c: 'BIO', n: 'Biología', cr: 3, k: 'FO', s: 1, p: [] },
+  ]
+  const reprobada = reg('reprobada', 2.3, { per: '2026-2S' })
+
+  it('registrarIntento pasa el intento cerrado de otro periodo a previos', () => {
+    const r = registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })
+    expect(r).toEqual({ e: 'aprobada', g: 4.0, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] })
+  })
+
+  it('en el mismo periodo corrige en su lugar (no duplica)', () => {
+    const r = registrarIntento(reprobada, { e: 'reprobada', g: 2.5, per: '2026-2S' })
+    expect(r).toEqual({ e: 'reprobada', g: 2.5, per: '2026-2S' })
+  })
+
+  it('un intento en curso no se archiva: lo reemplaza la definitiva', () => {
+    const enCurso = registrarIntento(reprobada, { e: 'curso', g: null, per: '2027-1S' })
+    expect(enCurso?.previos).toHaveLength(1)
+    const cerrada = registrarIntento(enCurso, { e: 'aprobada', g: 3.5, per: '2027-1S' })
+    expect(cerrada?.previos).toHaveLength(1)
+    expect(cerrada?.e).toBe('aprobada')
+  })
+
+  it('"sin cursar" borra el intento actual y recupera el anterior', () => {
+    const enCurso = registrarIntento(reprobada, { e: 'curso', g: null, per: '2027-1S' })
+    expect(registrarIntento(enCurso, null)).toEqual(reprobada)
+    expect(registrarIntento(reprobada, null)).toBeUndefined()
+  })
+
+  it('el PAPA cuenta la reprobada vieja y la aprobada nueva', () => {
+    const historial: Historial = { CAL: registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })! }
+    const r = papa(catalogo, historial)
+    expect(r.creditos).toBe(8)
+    expect(r.papa).toBeCloseTo((2.3 + 4.0) / 2, 6)
+  })
+
+  it('el promedio académico usa solo la última definitiva', () => {
+    const historial: Historial = {
+      CAL: registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })!,
+      BIO: reg('aprobada', 3.0),
+    }
+    expect(promedioAcademico(catalogo, historial).papa).toBeCloseTo((4 * 4.0 + 3 * 3.0) / 7, 6)
+  })
+
+  it('con la repetición en curso, el promedio académico conserva la última definitiva', () => {
+    const historial: Historial = { CAL: registrarIntento(reprobada, { e: 'curso', g: null, per: '2027-1S' })! }
+    expect(promedioAcademico(catalogo, historial).papa).toBeCloseTo(2.3, 6)
+  })
+
+  it('filasHistorial da una fila por intento, en orden de periodo', () => {
+    const historial: Historial = {
+      CAL: registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })!,
+      BIO: reg('aprobada', 3.0),
+    }
+    const filas = filasHistorial(catalogo, historial)
+    expect(filas.map((f) => [f.asignatura.c, f.intento.per, f.actual])).toEqual([
+      ['BIO', '2026-1S', true],
+      ['CAL', '2026-2S', false],
+      ['CAL', '2027-1S', true],
+    ])
+  })
+
+  it('el cupo cuenta el intento reprobado aunque ya se haya aprobado', () => {
+    const historial: Historial = { '1000004': registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })! }
+    expect(creditosPendientesPorAprobar(BASE, historial)).toBe(180 - 4 + 4)
   })
 })
 
@@ -462,12 +535,19 @@ describe('papaFinal: PAPA proyectado al final del plan, y el escenario "¿y si p
     expect(resultado).toBeCloseTo((4 * 5.0 + 4 * 3.0 + 3 * 4.5) / 11, 6)
   })
 
-  it('el escenario "perder A" la repite (consume créditos dos veces) sin mutar el historial', () => {
-    const resultado = papaFinal(catalogo, historial, plan, 4.5, evaluaciones, { A: 2.0 }, ['A'])
-    // A cuenta con la nota simulada (2.0) Y se repite a notaSup (4.5), más B y C igual que arriba
-    const esperado = (4 * 2.0 + 4 * 3.0 + 3 * 4.5 + 4 * 4.5) / (4 + 4 + 3 + 4)
+  it('el escenario "perder B" (en curso) la repite (consume créditos dos veces) sin mutar el historial', () => {
+    const resultado = papaFinal(catalogo, historial, plan, 4.5, evaluaciones, { B: 2.0 }, ['B'])
+    // B cuenta con la nota simulada (2.0) Y se repite a notaSup (4.5), más A y C igual que arriba
+    const esperado = (4 * 5.0 + 4 * 2.0 + 3 * 4.5 + 4 * 4.5) / (4 + 4 + 3 + 4)
     expect(resultado).toBeCloseTo(esperado, 6)
-    expect(historial.A).toEqual(reg('aprobada', 5.0))
+    expect(historial.B).toEqual(reg('curso', null))
+  })
+
+  it('simular una reprobada que se repite en el plan no cambia su definitiva vieja', () => {
+    const h: Historial = { A: reg('reprobada', 2.3) }
+    const p: SemestrePlan[] = [{ n: 'P', c: ['A'] }]
+    // la vieja (2.3) se queda; el intento planeado toma la nota simulada (2.0)
+    expect(papaFinal(catalogo, h, p, 4.5, {}, { A: 2.0 })).toBeCloseTo((2.3 + 2.0) / 2, 6)
   })
 })
 

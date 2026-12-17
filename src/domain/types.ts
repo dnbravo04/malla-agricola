@@ -37,8 +37,8 @@ export interface Asignatura {
   custom?: boolean
 }
 
-/** Estado registrado de una asignatura ya cursada, en curso o cancelada. */
-export interface Registro {
+/** Una vez que se cursó (o se está cursando) una asignatura. */
+export interface Intento {
   e: 'aprobada' | 'reprobada' | 'curso' | 'cancelada'
   /** Nota final 0.0–5.0. null si fue aprobada por validación/suficiencia. */
   g: number | null
@@ -46,6 +46,15 @@ export interface Registro {
   per: string
   /** Aprobada por validación por suficiencia (sin nota, no entra al PAPA). */
   val?: boolean
+}
+
+/**
+ * Estado registrado de una asignatura: el intento más reciente, más los
+ * intentos cerrados anteriores en `previos` (del más viejo al más nuevo).
+ * El PAPA usa todos (art. 42); el promedio académico solo el último (art. 41).
+ */
+export interface Registro extends Intento {
+  previos?: Intento[]
 }
 
 /** Historial completo del estudiante: código de asignatura -> registro. */
