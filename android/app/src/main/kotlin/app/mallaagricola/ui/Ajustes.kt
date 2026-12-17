@@ -8,7 +8,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mallaagricola.domain.vacio
+import kotlinx.coroutines.launch
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,8 +34,30 @@ import app.mallaagricola.AppViewModel
 import app.mallaagricola.domain.EstadoApp
 
 @Composable
-fun AjustesScreen(estado: EstadoApp, vm: AppViewModel) {
+fun AjustesScreen(estado: EstadoApp, vm: AppViewModel, onIniciarSesion: () -> Unit) {
     val c = estado.config
+    val usuario by vm.usuario.collectAsStateWithLifecycle()
+    val invitado by vm.datosDeInvitado.collectAsStateWithLifecycle()
+    var confirmandoSubida by remember { mutableStateOf<Boolean?>(null) } // null = no; valor = la nube ya tiene historial
+    val scope = rememberCoroutineScope()
+    confirmandoSubida?.let { nubeTieneDatos ->
+        AlertDialog(
+            onDismissRequest = { confirmandoSubida = null },
+            title = { Text("Subir datos de este teléfono") },
+            text = {
+                Text(
+                    if (nubeTieneDatos) {
+                        "Tu cuenta ya tiene historial. Subir lo de este teléfono lo reemplaza. Antes se guarda una copia de lo que hay en tu cuenta " +
+                            "(la web la ofrece en Ajustes → respaldos). ¿Continuar?"
+                    } else {
+                        "Se copian a tu cuenta los datos de este teléfono. ¿Continuar?"
+                    },
+                )
+            },
+            confirmButton = { Button(onClick = { vm.subirDatosDeInvitado(); confirmandoSubida = null }) { Text("Subir") } },
+            dismissButton = { TextButton(onClick = { confirmandoSubida = null }) { Text("Cancelar") } },
+        )
+    }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Metas", fontWeight = FontWeight.SemiBold)
         CampoNumero("Meta de PAPA", c.metaPapa.toString()) { v -> v.toDoubleOrNull()?.takeIf { it in 0.0..5.0 }?.let { n -> vm.configurar { it.copy(metaPapa = n) } } }
@@ -49,12 +79,29 @@ fun AjustesScreen(estado: EstadoApp, vm: AppViewModel) {
             Text("Ya lo comparé con mi SIA y coincide", fontSize = 14.sp)
         }
 
-        Text("Datos", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-        Text(
-            "Modo invitado: todo se guarda solo en este teléfono. La sincronización con tu cuenta (la misma de la web) viene en una próxima versión.",
-            fontSize = 12.sp,
-            color = Paleta.tinta2,
-        )
+        Text("Cuenta", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        val u = usuario
+        if (u == null) {
+            Text(
+                "Modo invitado: todo se guarda solo en este teléfono. Con tu cuenta de Google, los datos se sincronizan con la web.",
+                fontSize = 12.sp,
+                color = Paleta.tinta2,
+            )
+            Button(onClick = onIniciarSesion) { Text("Iniciar sesión con Google") }
+        } else {
+            Text("Sesión iniciada como ${u.nombre ?: u.email ?: "tu cuenta"}${u.email?.let { " ($it)" } ?: ""}. Tus datos están en tu cuenta, los mismos de la web.", fontSize = 13.sp)
+            if (!invitado.vacio()) {
+                Text(
+                    "Este teléfono tiene datos guardados de antes de iniciar sesión (${invitado.historial.size} asignaturas en el historial). " +
+                        "Si quieres, súbelos a tu cuenta. Nunca se suben solos.",
+                    fontSize = 12.sp,
+                    color = Paleta.tinta2,
+                )
+                Button(onClick = { scope.launch { confirmandoSubida = vm.nubeTieneHistorial() } }) { Text("Subir datos de este teléfono") }
+            }
+            OutlinedButton(onClick = vm::cerrarSesion) { Text("Cerrar sesión") }
+            Text("Al cerrar sesión vuelves al modo invitado; lo de tu cuenta no se borra.", fontSize = 12.sp, color = Paleta.tinta2)
+        }
     }
 }
 

@@ -3,3 +3,5 @@ build/
 local.properties
 *.keystore
 *.jks
+# Config de Firebase de la app (pública por diseño, pero igual que .env.local de la web no se sube).
+app/google-services.json

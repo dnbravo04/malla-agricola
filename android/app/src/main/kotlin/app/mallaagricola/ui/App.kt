@@ -16,6 +16,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mallaagricola.Origen
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,7 +39,8 @@ import java.time.LocalDate
 private val PESTANAS = listOf("Malla" to "▦", "Semestre" to "✎", "Notas" to "★", "Ajustes" to "⚙")
 
 @Composable
-fun App(estado: EstadoApp, vm: AppViewModel) {
+fun App(estado: EstadoApp, vm: AppViewModel, onIniciarSesion: () -> Unit) {
+    val origen by vm.origen.collectAsStateWithLifecycle()
     var pestana by rememberSaveable { mutableIntStateOf(0) }
     val catalogo = remember(estado.catalogo.custom) { catalogoCompleto(estado.catalogo.custom) }
     val hoy = remember { LocalDate.now() }
@@ -64,6 +67,9 @@ fun App(estado: EstadoApp, vm: AppViewModel) {
         containerColor = Paleta.papel,
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            if (origen == Origen.CARGANDO_NUBE) {
+                Text("Sincronizando con tu cuenta…", color = Paleta.riego, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            }
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AvisoPapa(papaReal, papaProyectado)
                 AvisoCupo(cupo, calibrado)
@@ -72,7 +78,7 @@ fun App(estado: EstadoApp, vm: AppViewModel) {
                 0 -> MallaScreen(estado, catalogo, vm)
                 1 -> SemestreScreen(estado, catalogo, vm, hoy)
                 2 -> NotasScreen(estado, catalogo, cupo, calibrado)
-                else -> AjustesScreen(estado, vm)
+                else -> AjustesScreen(estado, vm, onIniciarSesion)
             }
         }
     }
