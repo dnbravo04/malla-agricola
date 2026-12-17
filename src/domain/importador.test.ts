@@ -96,3 +96,37 @@ describe('importarRespaldoPrototipo', () => {
     expect(r.datos.catalogo.custom).toEqual([])
   })
 })
+
+describe('respaldo de esta misma app', () => {
+  const propio = {
+    config: { metaPapa: 4.0, maxCr: 16, notaSup: 3.8, cupo: 205, adic: 0, disp: 0 },
+    historial: {
+      '1000004': { e: 'curso', g: null, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] },
+    },
+    semestre: {
+      evals: { '1000004': [{ n: 'Parcial 1', w: 50, g: 3.0, f: '2027-03-01', fuenteF: 'confirmado' }] },
+      asist: {},
+      horario: [{ c: '1000004', d: 'Lun', fuenteD: 'confirmado', i: '07:00', f: '09:00' }],
+      archivo: { '2026-2S': { '1000004': { evals: [], horario: [] } } },
+    },
+    plan: { plan: [{ n: '2027-2S', c: ['1000005'] }], sim: { c: '', g: 2.5 }, snapshotsPapa: [] },
+    catalogo: { custom: [], pre: {} },
+  }
+
+  it('se puede volver a cargar sin perder intentos, fuentes confirmadas ni archivo', () => {
+    const r = importarRespaldoPrototipo(propio)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.datos.config.maxCr).toBe(16)
+    expect(r.datos.historial['1000004'].previos).toHaveLength(1)
+    expect(r.datos.semestre.evals['1000004'][0].fuenteF).toBe('confirmado')
+    expect(r.datos.semestre.horario[0].fuenteD).toBe('confirmado')
+    expect(r.datos.semestre.archivo?.['2026-2S']).toBeDefined()
+    expect(r.datos.plan.plan).toEqual([{ n: '2027-2S', c: ['1000005'] }])
+  })
+
+  it('las fuentes del prototipo siguen quedando inferidas', () => {
+    const r = importarRespaldoPrototipo({ est: {}, evals: { A: [{ n: 'x', w: 10, g: null, f: '', fuenteF: 'confirmado' }] } })
+    expect(r.ok && r.datos.semestre.evals.A[0].fuenteF).toBe('inferido')
+  })
+})

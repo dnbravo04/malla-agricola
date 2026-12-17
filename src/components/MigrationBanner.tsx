@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { hayDatosLocalesParaMigrar, leerDatosLocales, migrarDatosLocales, remotoTieneDatos, type DatosLocales } from '../storage/migracion'
+import { useAppState } from '../storage/AppStateContext'
+import { guardarRespaldo } from '../storage/respaldo'
 import { useToast } from './Toast'
 
 /** Aparece solo al loguearse si hay datos de invitado que valga la pena subir. Nunca automático. */
 export function MigrationBanner({ uid }: { uid: string }) {
   const mostrarToast = useToast()
+  const { config, historial, semestre, plan, catalogo } = useAppState()
   const [datos, setDatos] = useState<DatosLocales | null>(null)
   const [oculto, setOculto] = useState(false)
   const [subiendo, setSubiendo] = useState(false)
@@ -30,6 +33,14 @@ export function MigrationBanner({ uid }: { uid: string }) {
           setSubiendo(false)
           return
         }
+        // Lo que hay en la nube (lo que muestra la app con la sesión iniciada) queda como respaldo restaurable.
+        await guardarRespaldo(uid, {
+          config: config.valor,
+          historial: historial.valor,
+          semestre: semestre.valor,
+          plan: plan.valor,
+          catalogo: catalogo.valor,
+        })
       }
       await migrarDatosLocales(uid, datos)
       mostrarToast('Datos subidos a tu cuenta')

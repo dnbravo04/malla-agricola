@@ -37,7 +37,20 @@ function comoLista(v: unknown): unknown[] {
  * asignado.
  */
 export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
-  const raiz = comoObjeto(json)
+  let raiz = comoObjeto(json)
+  // Respaldo de esta misma app ("Copiar respaldo (JSON)"): los 5 documentos por separado. Se aplana a la
+  // forma del prototipo y se conservan las fuentes ya confirmadas y el archivo de semestres cerrados.
+  const propio = typeof raiz.est !== 'object' && typeof raiz.historial === 'object' && raiz.historial !== null
+  if (propio) {
+    raiz = {
+      ...comoObjeto(raiz.config),
+      est: raiz.historial,
+      ...comoObjeto(raiz.semestre),
+      ...comoObjeto(raiz.plan),
+      ...comoObjeto(raiz.catalogo),
+    }
+  }
+  const fuente = (v: unknown) => (propio && v === 'confirmado' ? ('confirmado' as const) : ('inferido' as const))
   if (typeof raiz.est !== 'object' || raiz.est === null) {
     return { ok: false, error: 'Ese JSON no tiene un historial (est) reconocible. ¿Es un respaldo del tracker?' }
   }
@@ -52,7 +65,7 @@ export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
         w: comoNumeroONulo(o.w),
         g: comoNumeroONulo(o.g),
         f: comoTexto(o.f),
-        fuenteF: 'inferido' as const,
+        fuenteF: fuente(o.fuenteF),
       }
     })
   }
@@ -62,7 +75,7 @@ export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
     return {
       c: comoTexto(o.c),
       d: comoTexto(o.d),
-      fuenteD: 'inferido' as const,
+      fuenteD: fuente(o.fuenteD),
       i: comoTexto(o.i),
       f: comoTexto(o.f),
       a: comoTexto(o.a) || undefined,
@@ -113,6 +126,9 @@ export function importarRespaldoPrototipo(json: unknown): ResultadoImportacion {
         evals,
         asist,
         horario,
+        ...(propio && typeof raiz.archivo === 'object' && raiz.archivo !== null
+          ? { archivo: raiz.archivo as SemestreDoc['archivo'] }
+          : {}),
       },
       plan: {
         plan: comoLista(raiz.plan) as SemestrePlan[],

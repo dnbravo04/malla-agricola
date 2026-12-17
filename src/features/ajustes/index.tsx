@@ -10,6 +10,8 @@ import type { Componente } from '../../domain/types'
 import { useAuth } from '../../lib/AuthContext'
 import { useAppState } from '../../storage/AppStateContext'
 import { borrarDatosLocales } from '../../storage/idb'
+import type { DatosLocales } from '../../storage/migracion'
+import { guardarRespaldo, leerRespaldo } from '../../storage/respaldo'
 import { NotificacionesToggle } from './NotificacionesToggle'
 
 export function Ajustes() {
@@ -94,7 +96,53 @@ export function Ajustes() {
     )
   }
 
-  function importarPrototipo() {
+  const uid = usuario?.uid ?? null
+
+  function estadoActual(): DatosLocales {
+    return { config: config.valor, historial: historial.valor, semestre: semestre.valor, plan: plan.valor, catalogo: catalogo.valor }
+  }
+
+  function reemplazarTodo(d: DatosLocales) {
+    config.set(() => d.config)
+    historial.set(() => d.historial)
+    semestre.set(() => d.semestre)
+    plan.set(() => d.plan)
+    catalogo.set(() => d.catalogo)
+  }
+
+  async function borrarTodo() {
+    if (!confirm('¿Borrar todo y volver a empezar? Antes se guarda un respaldo que puedes restaurar.')) return
+    await guardarRespaldo(uid, estadoActual())
+    reemplazarTodo({
+      config: CONFIG_INICIAL,
+      historial: HISTORIAL_INICIAL,
+      semestre: SEMESTRE_INICIAL,
+      plan: PLAN_INICIAL,
+      catalogo: CATALOGO_INICIAL,
+    })
+    mostrarToast('Borrado. Hay un respaldo de lo anterior.')
+  }
+
+  async function restaurarRespaldo() {
+    let respaldo
+    try {
+      respaldo = await leerRespaldo(uid)
+    } catch {
+      mostrarToast('No se pudo leer el respaldo — revisa tu conexión')
+      return
+    }
+    if (!respaldo) {
+      mostrarToast('Todavía no hay ningún respaldo')
+      return
+    }
+    const fecha = new Date(respaldo.fecha).toLocaleString('es-CO')
+    if (!confirm(`¿Restaurar el respaldo del ${fecha}? Lo que tienes ahora pasa a ser el respaldo (puedes volver a cambiarlos).`)) return
+    await guardarRespaldo(uid, estadoActual())
+    reemplazarTodo(respaldo.datos)
+    mostrarToast('Respaldo restaurado')
+  }
+
+  async function importarPrototipo() {
     let datos: unknown
     try {
       datos = JSON.parse(json)
@@ -107,12 +155,9 @@ export function Ajustes() {
       mostrarToast(r.error)
       return
     }
-    config.set(() => r.datos.config)
-    historial.set(() => r.datos.historial)
-    semestre.set(() => r.datos.semestre)
-    plan.set(() => r.datos.plan)
-    catalogo.set(() => r.datos.catalogo)
-    mostrarToast('Respaldo cargado')
+    await guardarRespaldo(uid, estadoActual())
+    reemplazarTodo(r.datos)
+    mostrarToast('Respaldo cargado. Lo que había quedó como respaldo anterior.')
   }
 
   return (
@@ -284,24 +329,18 @@ export function Ajustes() {
           <button type="button" onClick={importarPrototipo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
             Cargar el JSON de abajo
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!confirm('¿Borrar todo y volver a empezar?')) return
-              config.set(() => CONFIG_INICIAL)
-              historial.set(() => HISTORIAL_INICIAL)
-              semestre.set(() => SEMESTRE_INICIAL)
-              plan.set(() => PLAN_INICIAL)
-              catalogo.set(() => CATALOGO_INICIAL)
-            }}
-            className="rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido"
-          >
+          <button type="button" onClick={restaurarRespaldo} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
+            Restaurar el respaldo anterior
+          </button>
+          <button type="button" onClick={borrarTodo} className="rounded-md border border-oxido px-3 py-1.5 text-sm text-oxido">
             Borrar todo
           </button>
         </div>
         <p className="mt-2 text-xs text-tinta-2">
           "Cargar" acepta tanto un respaldo de esta app como el JSON exportado del prototipo original — las fechas y
-          días que traiga quedan marcados como inferidos, nunca se asume que ya estaban confirmados.
+          días del prototipo quedan marcados como inferidos. Antes de "Cargar" y de "Borrar todo" se guarda
+          automáticamente un respaldo de lo que había ({usuario ? 'en tu cuenta' : 'en este dispositivo'}); "Restaurar"
+          lo intercambia con lo actual.
         </p>
         <textarea
           value={json}
