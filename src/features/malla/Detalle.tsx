@@ -42,12 +42,13 @@ interface ValoresFormulario {
   notaTexto: string
   periodo: string
   validacion: boolean
+  sinDescuento: boolean
 }
 
 // Firma por valor del registro: si cambia (otra pestaña, Firestore, Cerrar semestre) el
 // formulario se vuelve a montar con los datos nuevos; si llega un snapshot idéntico, no.
 function firmaRegistro(r: Registro | undefined): string {
-  return r ? [r.e, r.g, r.per, r.val ? 1 : 0, r.previos?.length ?? 0].join('|') : '-'
+  return r ? [r.e, r.g, r.per, r.val ? 1 : 0, r.sinDescuento ? 1 : 0, r.previos?.length ?? 0].join('|') : '-'
 }
 
 const PERIODO = /^\d{4}-[12]S$/
@@ -71,6 +72,7 @@ function FormularioRegistro({
   const [validacion, setValidacion] = useState(!!registro?.val)
   const [periodo, setPeriodo] = useState(registro?.per || periodoReciente)
   const [notaTexto, setNotaTexto] = useState(registro?.g != null ? String(registro.g) : '')
+  const [sinDescuento, setSinDescuento] = useState(!!registro?.sinDescuento)
 
   const cerradoAntes = registro && registro.e !== 'curso' && registro.per ? registro : null
   const periodoValido = PERIODO.test(periodo)
@@ -150,11 +152,18 @@ function FormularioRegistro({
         </p>
       )}
 
+      {estadoSel === 'cancelada' && (
+        <label className="col-span-2 flex items-start gap-1.5 text-xs text-tinta-2">
+          <input type="checkbox" checked={sinDescuento} onChange={(e) => setSinDescuento(e.target.checked)} className="mt-0.5" />
+          Cancelada antes de terminar la 2.ª semana o con autorización excepcional: no descuenta cupo (art. 16).
+        </label>
+      )}
+
       <div className="col-span-2 flex flex-wrap gap-1.5">
         <button
           type="button"
           disabled={!puedeGuardar}
-          onClick={() => onGuardar({ estadoSel, notaTexto, periodo, validacion })}
+          onClick={() => onGuardar({ estadoSel, notaTexto, periodo, validacion, sinDescuento })}
           className="rounded-md border border-tinta bg-tinta px-3 py-1.5 text-papel disabled:opacity-50"
         >
           Guardar
@@ -182,7 +191,7 @@ export function Detalle({ codigo }: { codigo: string }) {
   const prof = profundidad(codigo, todas, overrides)
   const indicePlan = plan.valor.plan.findIndex((s) => s.c.includes(codigo))
 
-  function guardar({ estadoSel, notaTexto, periodo, validacion }: ValoresFormulario) {
+  function guardar({ estadoSel, notaTexto, periodo, validacion, sinDescuento }: ValoresFormulario) {
     if (!estadoSel) {
       historial.set((prev) => {
         const copia = { ...prev }
@@ -200,6 +209,7 @@ export function Detalle({ codigo }: { codigo: string }) {
     const ee: EstadoEditable = gg != null ? (estaAprobada(gg) ? 'aprobada' : 'reprobada') : estadoSel
     const nuevo: Intento = { e: ee, g: gg, per: periodo }
     if (validacion) nuevo.val = true
+    if (ee === 'cancelada' && sinDescuento) nuevo.sinDescuento = true
     historial.set((prev) => ({ ...prev, [codigo]: registrarIntento(prev[codigo], nuevo)! }))
     // Solo sale del plan si ya no hay que cursarla; una reprobada o cancelada se queda para repetirla.
     if (!sePuedePlanear(nuevo)) {

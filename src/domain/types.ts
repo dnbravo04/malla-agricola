@@ -48,6 +48,8 @@ export interface Intento {
   per: string
   /** Aprobada por validación por suficiencia (sin nota, no entra al PAPA). */
   val?: boolean
+  /** Cancelada sin descontar cupo: antes de terminar la 2.ª semana o con autorización excepcional (art. 16). */
+  sinDescuento?: boolean
 }
 
 /**

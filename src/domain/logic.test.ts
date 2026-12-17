@@ -13,8 +13,6 @@ import {
   creditosAcumuladosHastaPeriodo,
   creditosAsumidosHastaPeriodo,
   creditosDisciplinaresAprobados,
-  creditosDisponibles,
-  creditosPendientesPorAprobar,
   creditosPorTipologia,
   creditosTotalesEstudiante,
   cumplePrerrequisitosEnPeriodo,
@@ -35,6 +33,7 @@ import {
   periodoMasReciente,
   promedioAcademico,
   registrarIntento,
+  resumenCupo,
   perdidoPorFaltas,
   pesosValidos,
   prerrequisitos,
@@ -142,10 +141,6 @@ describe('regla 1 — intentos: el PAPA usa todos (art. 42), el promedio académ
     ])
   })
 
-  it('el cupo cuenta el intento reprobado aunque ya se haya aprobado', () => {
-    const historial: Historial = { '1000004': registrarIntento(reprobada, { e: 'aprobada', g: 4.0, per: '2027-1S' })! }
-    expect(creditosPendientesPorAprobar(BASE, historial)).toBe(180 - 4 + 4)
-  })
 })
 
 describe('aviso de PAPA bajo (art. 44)', () => {
@@ -413,21 +408,52 @@ describe('cerrar semestre', () => {
   })
 })
 
-describe('regla 10 — cupo de créditos', () => {
-  it('creditosDisponibles = cupo total − créditos pendientes', () => {
-    expect(creditosDisponibles(205, 150)).toBe(55)
+describe('regla 10 — cupo de créditos (art. 11, 12, 16)', () => {
+  it('sin nada cursado: cupo 196, margen 0', () => {
+    const r = resumenCupo(BASE, {})
+    expect(r).toEqual({ cupo: 196, adicional: 0, consumidos: 0, porInscribir: 196, margen: 0 })
   })
 
-  it('una reprobada o cancelada consume cupo aparte de lo que falta por aprobar', () => {
-    const aprobadas = BASE.filter((x) => ['2016635', '1000004'].includes(x.c))
-    const creditosAprobados = aprobadas.reduce((a, x) => a + x.cr, 0)
+  it('el adicional se gana a 2 por crédito aprobado, con tope de 80', () => {
+    const muchos: Historial = Object.fromEntries(BASE.filter((x) => x.s > 0 && x.s <= 6).map((x) => [x.c, reg('aprobada', 4)]))
+    expect(resumenCupo(BASE, muchos).adicional).toBe(80)
+    expect(resumenCupo(BASE, { '2016635': reg('aprobada', 4) }).adicional).toBe(6)
+  })
+
+  it('el margen es adicional ganado menos créditos perdidos', () => {
     const historial: Historial = {
-      '2016635': reg('aprobada', 4.0),
-      '1000004': reg('aprobada', 4.0),
-      '1000024': reg('reprobada', 2.0), // Principios de química, 3 créditos
+      '2016635': reg('aprobada', 4.0), // 3 cr → adicional 6
+      '1000009': reg('curso', null), // en curso: consume y deja de estar por inscribir
+      '1000024': reg('reprobada', 2.0), // 3 cr perdidos
     }
-    const pendientes = creditosPendientesPorAprobar(BASE, historial)
-    expect(pendientes).toBe(180 - creditosAprobados + 3)
+    const r = resumenCupo(BASE, historial)
+    expect(r.adicional).toBe(6)
+    expect(r.margen).toBe(6 - 3)
+  })
+
+  it('cuenta los intentos fallidos aunque después se aprueben', () => {
+    const historial: Historial = {
+      '1000024': { e: 'aprobada', g: 3.5, per: '2027-1S', previos: [{ e: 'reprobada', g: 2.3, per: '2026-2S' }] },
+    }
+    expect(resumenCupo(BASE, historial).margen).toBe(6 - 3)
+  })
+
+  it('una cancelada sin descuento (art. 16) no consume cupo', () => {
+    const con = resumenCupo(BASE, { '1000024': reg('cancelada', null) })
+    const sin = resumenCupo(BASE, { '1000024': reg('cancelada', null, { sinDescuento: true }) })
+    expect(con.margen).toBe(-3)
+    expect(sin.margen).toBe(0)
+  })
+
+  it('los datos reales: Mat. básicas 2.8 y Cálculo + Química 2.3 → 11 créditos perdidos', () => {
+    const real: Historial = {
+      '1000001': reg('reprobada', 2.8, { per: '2026-1S' }),
+      '1000004': reg('reprobada', 2.3, { per: '2026-2S' }),
+      '1000024': reg('reprobada', 2.3, { per: '2026-2S' }),
+    }
+    const r = resumenCupo(BASE, real)
+    expect(r.consumidos).toBe(11)
+    expect(r.margen).toBe(r.adicional - 11)
   })
 })
 

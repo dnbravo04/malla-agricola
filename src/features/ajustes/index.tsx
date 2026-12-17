@@ -3,7 +3,7 @@ import { useDraftValue } from '../../components/useDraftValue'
 import { useToast } from '../../components/Toast'
 import { COMP } from '../../domain/data'
 import { CATALOGO_INICIAL, CONFIG_INICIAL, HISTORIAL_INICIAL, PLAN_INICIAL, SEMESTRE_INICIAL } from '../../domain/documentos'
-import { catalogoCompleto, creditosDisponibles, creditosPendientesPorAprobar, fuentePrerrequisitos, porCodigo, prerrequisitos } from '../../domain/logic'
+import { catalogoCompleto, fuentePrerrequisitos, porCodigo, prerrequisitos, resumenCupo } from '../../domain/logic'
 import { historialACsv, historialAMarkdown } from '../../domain/exportadores'
 import { importarRespaldoPrototipo } from '../../domain/importador'
 import type { Componente } from '../../domain/types'
@@ -25,8 +25,7 @@ export function Ajustes() {
   const disp = useDraftValue(String(config.valor.disp), (v) => config.set((p) => ({ ...p, disp: Number(v) || 0 })))
   const metaPapa = useDraftValue(String(config.valor.metaPapa), (v) => config.set((p) => ({ ...p, metaPapa: Number(v) || 4.3 })))
 
-  const pendientes = creditosPendientesPorAprobar(todas, historial.valor)
-  const disponiblesCalculado = creditosDisponibles(config.valor.cupo + config.valor.adic, pendientes)
+  const rc = resumenCupo(todas, historial.valor)
 
   const [nombre, setNombre] = useState('')
   const [codigo, setCodigo] = useState('')
@@ -186,15 +185,44 @@ export function Ajustes() {
       <div className="rounded-lg border border-linea bg-blanco p-3.5">
         <h2 className="text-base font-semibold">Cupo de créditos</h2>
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Campo label="Cupo total" draft={cupo} />
-          <Campo label="Créditos adicionales" draft={adic} />
+          <Campo label="Cupo total según SIA (referencia)" draft={cupo} />
+          <Campo label="Adicionales según SIA (referencia)" draft={adic} />
           <Campo label="Disponibles según SIA (referencia)" draft={disp} />
           <Campo label="Meta de PAPA" draft={metaPapa} step={0.1} />
         </div>
+        <table className="mt-3 text-sm">
+          <tbody>
+            <tr>
+              <td className="pr-4">Cupo (180 + adicional + 16 de nivelación)</td>
+              <td className="text-right font-semibold">{rc.cupo}</td>
+            </tr>
+            <tr>
+              <td className="pr-4 text-tinta-2">· adicional ganado (2 por crédito aprobado, tope 80)</td>
+              <td className="text-right">{rc.adicional}</td>
+            </tr>
+            <tr>
+              <td className="pr-4">Inscritos en todos los intentos</td>
+              <td className="text-right">− {rc.consumidos}</td>
+            </tr>
+            <tr>
+              <td className="pr-4">Disponibles</td>
+              <td className="text-right font-semibold">{rc.cupo - rc.consumidos}</td>
+            </tr>
+            <tr>
+              <td className="pr-4">Falta por inscribir para graduarte</td>
+              <td className="text-right">− {rc.porInscribir}</td>
+            </tr>
+            <tr className="border-t border-papel-2">
+              <td className="pr-4">Margen</td>
+              <td className={`text-right font-semibold ${rc.margen < 0 ? 'text-oxido' : ''}`}>{rc.margen}</td>
+            </tr>
+          </tbody>
+        </table>
         <p className="mt-2 text-xs text-tinta-2">
-          Esta app calcula <b>{disponiblesCalculado}</b> créditos disponibles (cupo + adicionales − pendientes por
-          aprobar, contando reprobadas/canceladas). "Disponibles según SIA" es solo una referencia que copias tú — si se
-          alejan mucho, revisa tu historial de intentos, que esta app no reconstruye completo (ver DECISIONES.md).
+          Calculado con el Acuerdo 008 de 2008: art. 11 (cupo), 12 y 29 (lo inscrito y lo validado se descuenta), 16 (una
+          cancelación descuenta salvo que fuera antes de terminar la 2.ª semana o autorizada: márcala en la Malla). No
+          aplica el parágrafo 2 del art. 29 (validación tras reprobar, solo descuenta el 50%). Las cifras del SIA quedan
+          como referencia para comparar: si no coinciden, revisa el historial de intentos de cada asignatura.
         </p>
       </div>
 

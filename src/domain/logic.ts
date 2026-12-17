@@ -81,6 +81,7 @@ function cerrado(i: Intento): boolean {
 function sinPrevios(r: Registro): Intento {
   const i: Intento = { e: r.e, g: r.g, per: r.per }
   if (r.val) i.val = true
+  if (r.sinDescuento) i.sinDescuento = true
   return i
 }
 
@@ -452,25 +453,41 @@ export function cerrarSemestre(
 
 // ---------- regla 10: cupo de créditos ----------
 
-/**
- * Créditos aún pendientes por aprobar, para efectos de cupo: lo que falta de
- * los 180 del plan, más los créditos de cada intento reprobado o cancelado
- * (el actual y los de `previos`): ya consumieron cupo aparte del avance.
- */
-export function creditosPendientesPorAprobar(catalogo: Asignatura[], historial: Historial): number {
-  const restantesDelPlan = 180 - creditosAprobadosDelPlan(catalogo, historial)
-  let porRepetir = 0
-  for (const x of catalogo) {
-    for (const i of intentos(historial[x.c])) {
-      if (i.e === 'reprobada' || i.e === 'cancelada') porRepetir += x.cr
-    }
-  }
-  return restantesDelPlan + porRepetir
+export interface ResumenCupo {
+  /** Cupo total (art. 11): 180 del plan + adicional ganado + nivelación. */
+  cupo: number
+  /** Adicional ganado: 2 por cada crédito aprobado, hasta 80 (la mitad de 180 es 90; manda el tope). */
+  adicional: number
+  /** Créditos inscritos de todos los intentos (art. 12, 16 y 29). */
+  consumidos: number
+  /** Créditos que aún falta inscribir para terminar (por componente, sin contar lo en curso). */
+  porInscribir: number
+  /** cupo − consumidos − porInscribir. Negativo: no alcanza para inscribir lo pendiente (art. 44, num. 4). */
+  margen: number
 }
 
-/** Créditos disponibles según el cupo total y lo que aún falta por aprobar (regla 10). */
-export function creditosDisponibles(cupoTotal: number, creditosPendientes: number): number {
-  return cupoTotal - creditosPendientes
+/**
+ * Cupo de créditos (regla 10, art. 11, 12, 16 y 29 del Acuerdo 008 de
+ * 2008). Consumen cupo todos los intentos inscritos: aprobados (también los
+ * validados), reprobados, en curso y cancelados — salvo una cancelación
+ * marcada `sinDescuento` (antes de terminar la 2.ª semana o autorizada).
+ * El margen equivale a "adicional ganado − créditos perdidos".
+ */
+export function resumenCupo(catalogo: Asignatura[], historial: Historial): ResumenCupo {
+  const adicional = Math.min(80, 2 * creditosTotalesEstudiante(catalogo, historial))
+  const cupo = 180 + adicional + EXIGIDOS.NIV
+  let consumidos = 0
+  for (const x of catalogo) {
+    for (const i of intentos(historial[x.c])) {
+      if (!(i.e === 'cancelada' && i.sinDescuento)) consumidos += x.cr
+    }
+  }
+  const porTipo = creditosPorTipologia(catalogo, historial, [])
+  let porInscribir = 0
+  for (const k of Object.keys(EXIGIDOS) as Componente[]) {
+    porInscribir += Math.max(0, EXIGIDOS[k] - porTipo[k].aprobados - porTipo[k].enCurso)
+  }
+  return { cupo, adicional, consumidos, porInscribir, margen: cupo - consumidos - porInscribir }
 }
 
 // ---------- regla 11: créditos por tipología ----------
