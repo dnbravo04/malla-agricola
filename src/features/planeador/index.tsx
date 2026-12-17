@@ -10,6 +10,7 @@ import {
 } from '../../domain/logic'
 import { useAppState } from '../../storage/AppStateContext'
 import { Escenario } from './Escenario'
+import { EscenarioSemestre } from './EscenarioSemestre'
 import { PeriodoCard } from './PeriodoCard'
 
 function fmt(n: number | null): string {
@@ -186,6 +187,15 @@ export function Planeador() {
         notaSup={config.valor.notaSup}
         sim={plan.valor.sim}
         onCambiarSim={(siguiente) => plan.set((p) => ({ ...p, sim: siguiente }))}
+      />
+
+      <EscenarioSemestre
+        todas={todas}
+        historial={historial.valor}
+        plan={periodos}
+        evaluaciones={semestre.valor.evals}
+        notaSup={config.valor.notaSup}
+        ajusteCupo={config.valor.ajusteCupo ?? 0}
       />
     </section>
   )

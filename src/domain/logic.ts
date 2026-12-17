@@ -932,6 +932,56 @@ export function papaFinal(
   return creditos ? suma / creditos : null
 }
 
+export interface EscenarioSemestre {
+  /** Asignaturas en curso que el escenario reprueba. */
+  codigos: string[]
+  creditos: number
+  /** PAPA real hoy, y PAPA real si todo lo en curso se cierra con la nota del escenario. */
+  papaReal: number | null
+  papaRealSiReprueba: number | null
+  /** PAPA al final del plan: con lo evaluado hasta ahora (base) vs. repitiendo todo lo reprobado a `notaSup`. */
+  papaFinal: number | null
+  papaFinalSiReprueba: number | null
+  /** Margen de cupo hoy y si todo se reprueba (lo reprobado hay que volver a inscribirlo). */
+  margen: number
+  margenSiReprueba: number
+}
+
+/**
+ * "¿Y si repruebo todo lo que estoy cursando?": cierra cada asignatura en
+ * curso como reprobada con `notaReprobada` y compara PAPA y cupo contra el
+ * escenario base. No muta nada. Las repetidas se asumen aprobadas a `notaSup`
+ * al final del plan. Una de una sola oportunidad no se repite (no vuelve a
+ * ser pendiente por inscribir, ver `resumenCupo`).
+ */
+export function escenarioReprobarEnCurso(
+  catalogo: Asignatura[],
+  historial: Historial,
+  plan: SemestrePlan[],
+  notaSup: number,
+  evaluacionesPorCodigo: Record<string, Evaluacion[]>,
+  notaReprobada: number,
+  ajusteCupo = 0,
+): EscenarioSemestre {
+  const enCurso = catalogo.filter((x) => historial[x.c]?.e === 'curso')
+  const simulado: Historial = { ...historial }
+  for (const x of enCurso) {
+    simulado[x.c] = registrarIntento(historial[x.c], { e: 'reprobada', g: notaReprobada, per: historial[x.c].per })!
+  }
+  const codigos = enCurso.map((x) => x.c)
+  const repetibles = enCurso.filter((x) => !x.unicaVez).map((x) => x.c)
+  return {
+    codigos,
+    creditos: enCurso.reduce((a, x) => a + x.cr, 0),
+    papaReal: papa(catalogo, historial).papa,
+    papaRealSiReprueba: papa(catalogo, simulado).papa,
+    papaFinal: papaFinal(catalogo, historial, plan, notaSup, evaluacionesPorCodigo),
+    papaFinalSiReprueba: papaFinal(catalogo, simulado, plan, notaSup, {}, undefined, repetibles),
+    margen: resumenCupo(catalogo, historial, ajusteCupo).margen,
+    margenSiReprueba: resumenCupo(catalogo, simulado, ajusteCupo).margen,
+  }
+}
+
 export interface PuntoPapa {
   /** Nombre del periodo. */
   n: string

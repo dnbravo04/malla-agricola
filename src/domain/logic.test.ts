@@ -20,6 +20,7 @@ import {
   descendientes,
   diasHasta,
   estadoAsignatura,
+  escenarioReprobarEnCurso,
   estaAprobada,
   minimoExacto,
   notaPropuesta,
@@ -733,6 +734,43 @@ describe('papaFinal: PAPA proyectado al final del plan, y el escenario "¿y si p
     const p: SemestrePlan[] = [{ n: 'P', c: ['A'] }]
     // la vieja (2.3) se queda; el intento planeado toma la nota simulada (2.0)
     expect(papaFinal(catalogo, h, p, 4.5, {}, { A: 2.0 })).toBeCloseTo((2.3 + 2.0) / 2, 6)
+  })
+})
+
+describe('escenario: ¿y si repruebo todo lo que estoy cursando?', () => {
+  const catalogo: Asignatura[] = [
+    { c: 'A', n: 'A', cr: 4, k: 'FO', s: 1, p: [] },
+    { c: 'B', n: 'B', cr: 3, k: 'FO', s: 1, p: [] },
+  ]
+
+  it('compara PAPA y margen de cupo y no muta el historial', () => {
+    const historial: Historial = { A: reg('aprobada', 4.0, { per: '2026-1S' }), B: reg('curso', null, { per: '2026-2S' }) }
+    const r = escenarioReprobarEnCurso(catalogo, historial, [], 4.0, { B: [ev(100, 4.0)] }, 2.0)
+    expect(r.codigos).toEqual(['B'])
+    expect(r.creditos).toBe(3)
+    expect(r.papaReal).toBe(4.0)
+    expect(r.papaRealSiReprueba).toBeCloseTo((4 * 4.0 + 3 * 2.0) / 7, 6)
+    // base: B con lo evaluado (4.0); si reprueba: B(2.0) + su repetición a notaSup (4.0)
+    expect(r.papaFinal).toBeCloseTo(4.0, 6)
+    expect(r.papaFinalSiReprueba).toBeCloseTo((4 * 4.0 + 3 * 2.0 + 3 * 4.0) / 10, 6)
+    expect(historial.B.e).toBe('curso')
+  })
+
+  it('reprobar lo que cursas te quita margen de cupo: hay que volver a inscribirlo', () => {
+    const r = escenarioReprobarEnCurso(BASE, { '1000004': reg('curso', null) }, [], 4.0, {}, 2.0)
+    expect(r.margenSiReprueba).toBe(r.margen - 4)
+  })
+
+  it('una de una sola oportunidad no se vuelve a inscribir (no quita margen)', () => {
+    const r = escenarioReprobarEnCurso(BASE, { '1000001': reg('curso', null) }, [], 4.0, {}, 2.0)
+    expect(r.margenSiReprueba).toBe(r.margen)
+  })
+
+  it('sin nada en curso no cambia nada', () => {
+    const r = escenarioReprobarEnCurso(catalogo, { A: reg('aprobada', 4.0) }, [], 4.0, {}, 2.0)
+    expect(r.codigos).toEqual([])
+    expect(r.papaRealSiReprueba).toBe(r.papaReal)
+    expect(r.margenSiReprueba).toBe(r.margen)
   })
 })
 
