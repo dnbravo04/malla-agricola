@@ -88,7 +88,23 @@ export function registrarIntento(anterior: Registro | undefined, nuevo: Intento 
 // ---------- regla 5: aprobación ----------
 
 export function estaAprobada(nota: number): boolean {
-  return nota >= 3.0
+  return redondearNota(nota) >= 3.0
+}
+
+// ---------- redondeo (art. 30) ----------
+
+/**
+ * Las notas van en unidades y décimas: si la centésima es 5 o más se sube a
+ * la décima siguiente, si no se descarta (art. 30). 4.25 → 4.3, 2.28 → 2.3,
+ * 2.94 → 2.9. El 1e-9 absorbe el error de coma flotante (4.25*10 = 42.499…).
+ */
+export function redondearNota(n: number): number {
+  return Math.round(n * 10 + 1e-9) / 10
+}
+
+/** El menor valor exacto que, redondeado, llega a `objetivo` (3.0 → 2.95; 4.5 → 4.45). */
+export function minimoExacto(objetivo: number): number {
+  return Math.ceil(objetivo * 10 - 1e-9) / 10 - 0.05
 }
 
 // ---------- reglas 1-3: PAPA ----------
@@ -231,8 +247,9 @@ export function pesosValidos(evaluaciones: Evaluacion[]): boolean {
   return evaluaciones.reduce((a, e) => a + (e.w ?? 0), 0) === 100
 }
 
+/** Nota que falta en el peso restante para que la definitiva *redondeada* llegue a `objetivo` (art. 30). */
 function notaNecesaria(objetivo: number, pesoTotal: number, pesoAcumuladoPuntos: number, pesoRestante: number): number | null {
-  return pesoRestante > 0 ? (objetivo * pesoTotal - pesoAcumuladoPuntos) / pesoRestante : null
+  return pesoRestante > 0 ? (minimoExacto(objetivo) * pesoTotal - pesoAcumuladoPuntos) / pesoRestante : null
 }
 
 /** Resume el estado de las evaluaciones de una asignatura en curso, sin proyectar nada todavía. */
@@ -272,11 +289,14 @@ export function proyeccion(evaluaciones: Evaluacion[], metaPapa: number): Proyec
 
 export type ClaseNecesidad = 'asegurado' | 'no_alcanza' | 'pendiente'
 
-/** Regla 6: clasifica una nota requerida en asegurado (≤0), no alcanza (>5) o pendiente. */
+/**
+ * Regla 6: clasifica una nota requerida (ya calculada contra la definitiva
+ * redondeada) en asegurado (≤0), no alcanza (>5) o pendiente.
+ */
 export function claseNecesidad(notaRequerida: number | null): ClaseNecesidad {
   if (notaRequerida == null) return 'pendiente'
-  if (notaRequerida > 5) return 'no_alcanza'
-  if (notaRequerida <= 0) return 'asegurado'
+  if (notaRequerida > 5 + 1e-9) return 'no_alcanza'
+  if (notaRequerida <= 1e-9) return 'asegurado'
   return 'pendiente'
 }
 
@@ -290,7 +310,7 @@ export function notasProyectadas(
   for (const x of catalogo) {
     if (historial[x.c]?.e !== 'curso') continue
     const resumen = resumenEvaluaciones(evaluacionesPorCodigo[x.c] ?? [])
-    if (resumen.promedioEvaluado != null) resultado[x.c] = resumen.promedioEvaluado
+    if (resumen.promedioEvaluado != null) resultado[x.c] = redondearNota(resumen.promedioEvaluado)
   }
   return resultado
 }

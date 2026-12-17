@@ -9,6 +9,7 @@ import {
   estadoAsignatura,
   prerrequisitos,
   resumenEvaluaciones,
+  redondearNota,
   sePuedePlanear,
 } from '../../domain/logic'
 import type { Asignatura, EstadoAsignatura } from '../../domain/types'
@@ -83,11 +84,11 @@ export function Malla() {
 
   function etiquetaDe(x: Asignatura, estado: EstadoAsignatura): string {
     const d = historial.valor[x.c]
+    if (d?.g != null) return redondearNota(d.g).toFixed(1)
     if (d?.val) return 'suf.'
-    if (d?.g != null) return d.g.toFixed(1)
     if (estado === 'curso') {
       const resumen = resumenEvaluaciones(semestre.valor.evals[x.c] ?? [])
-      return resumen.promedioEvaluado != null ? `~${resumen.promedioEvaluado.toFixed(1)}` : 'en curso'
+      return resumen.promedioEvaluado != null ? `~${redondearNota(resumen.promedioEvaluado).toFixed(1)}` : 'en curso'
     }
     const indicePlan = plan.valor.plan.findIndex((s) => s.c.includes(x.c))
     if (indicePlan >= 0) return plan.valor.plan[indicePlan].n

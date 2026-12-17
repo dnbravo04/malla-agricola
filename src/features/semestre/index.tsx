@@ -1,5 +1,5 @@
 import { EmptyState } from '../../components/EmptyState'
-import { catalogoCompleto, claseNecesidad, notasProyectadas, papa, proyeccion } from '../../domain/logic'
+import { catalogoCompleto, claseNecesidad, estaAprobada, notasProyectadas, papa, proyeccion, redondearNota } from '../../domain/logic'
 import type { Evaluacion } from '../../domain/types'
 import { useAppState } from '../../storage/AppStateContext'
 import { BloqueAsistencia } from './BloqueAsistencia'
@@ -47,7 +47,9 @@ export function Semestre() {
   return (
     <section className="flex flex-col gap-4">
       <p className="text-sm text-tinta-2">
-        Pon fecha a cada evaluación para verla en Horario y fechas. Mínimo para aprobar: 3.0.
+        Pon fecha a cada evaluación para verla en Horario y fechas. Mínimo para aprobar: 3.0 en la definitiva
+        redondeada a una décima (art. 30: desde 2.95 sube a 3.0). Las notas que se piden abajo ya cuentan con ese
+        redondeo.
       </p>
 
       <div className="rounded-lg border border-linea bg-blanco p-3.5">
@@ -82,6 +84,7 @@ export function Semestre() {
               </div>
               <div>
                 <b>{fmt(pr.promedioEvaluado)}</b> promedio de lo evaluado ({pr.pesoCalificado}%)
+                {pr.promedioEvaluado != null && <> · {redondearNota(pr.promedioEvaluado).toFixed(1)} redondeado</>}
               </div>
             </div>
 
@@ -103,7 +106,9 @@ export function Semestre() {
             )}
             {pr.notaFinal != null && (
               <p className="mt-1.5 text-sm">
-                Nota final proyectada: <b>{fmt(pr.notaFinal)}</b>. Cuando salga la definitiva, márcala como aprobada en la Malla.
+                Nota final proyectada: <b>{fmt(pr.notaFinal)}</b> → definitiva SIA <b>{redondearNota(pr.notaFinal).toFixed(1)}</b> (
+                {estaAprobada(pr.notaFinal) ? 'aprobada' : 'reprobada'}). Cuando salga la definitiva, regístrala con «Cerrar
+                semestre» o en la Malla como {estaAprobada(pr.notaFinal) ? 'aprobada' : 'reprobada'}.
               </p>
             )}
 

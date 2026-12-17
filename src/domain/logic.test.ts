@@ -18,6 +18,9 @@ import {
   diasHasta,
   estadoAsignatura,
   estaAprobada,
+  minimoExacto,
+  notasProyectadas,
+  redondearNota,
   faltasMaximas,
   filasHistorial,
   fuentePrerrequisitos,
@@ -219,7 +222,8 @@ describe('regla 6 — proyección de una asignatura en curso', () => {
   it('con evaluaciones pendientes calcula la nota que falta para 3.0', () => {
     const p = proyeccion([ev(50, 4.0), ev(50, null)], 4.3)
     expect(p.pesoRestante).toBe(50)
-    expect(p.notaRequerida3).toBeCloseTo((3 * 100 - 200) / 50, 6)
+    // la definitiva redondeada llega a 3.0 desde 2.95 exacto (art. 30)
+    expect(p.notaRequerida3).toBeCloseTo((2.95 * 100 - 200) / 50, 6)
     expect(claseNecesidad(p.notaRequerida3)).toBe('pendiente')
   })
 
@@ -233,6 +237,41 @@ describe('regla 6 — proyección de una asignatura en curso', () => {
     const p = proyeccion([ev(90, 5.0), ev(10, null)], 4.3)
     expect(p.notaRequerida3).toBeLessThanOrEqual(0)
     expect(claseNecesidad(p.notaRequerida3)).toBe('asegurado')
+  })
+})
+
+describe('regla 5/6 — redondeo de la definitiva (art. 30)', () => {
+  it.each([
+    [4.25, 4.3],
+    [2.28, 2.3],
+    [2.94, 2.9],
+    [2.95, 3.0],
+    [4.349, 4.3],
+    [3.0, 3.0],
+  ])('redondearNota(%s) === %s', (n, esperado) => {
+    expect(redondearNota(n)).toBe(esperado)
+  })
+
+  it('2.95 exacto ya aprueba; 2.94 no', () => {
+    expect(estaAprobada(2.95)).toBe(true)
+    expect(estaAprobada(2.94)).toBe(false)
+  })
+
+  it('minimoExacto: el exacto más bajo que redondea al objetivo', () => {
+    expect(minimoExacto(3)).toBeCloseTo(2.95, 9)
+    expect(minimoExacto(4.5)).toBeCloseTo(4.45, 9)
+  })
+
+  it('Principios de química: bastaba 4.35 en el 20% restante, no 4.60', () => {
+    // 80% calificado con 2.6 de promedio → 2.08 asegurados; 2.95 − 2.08 = 0.87 → 0.87/0.2 = 4.35
+    const p = proyeccion([ev(40, 2.6), ev(40, 2.6), ev(20, null)], 4.0)
+    expect(p.notaRequerida3).toBeCloseTo(4.35, 6)
+  })
+
+  it('el PAPA proyectado usa la nota redondeada', () => {
+    const catalogo: Asignatura[] = [{ c: 'A', n: 'A', cr: 3, k: 'FO', s: 1, p: [] }]
+    const r = notasProyectadas(catalogo, { A: reg('curso', null) }, { A: [ev(50, 4.0), ev(50, 4.5)] })
+    expect(r.A).toBe(4.3)
   })
 })
 
