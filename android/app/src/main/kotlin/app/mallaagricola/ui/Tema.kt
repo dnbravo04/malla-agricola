@@ -56,6 +56,9 @@ fun MallaTheme(content: @Composable () -> Unit) {
             background = Paleta.papel, onBackground = Paleta.tinta, surface = Paleta.blanco, onSurface = Paleta.tinta,
             surfaceVariant = Paleta.papel2, onSurfaceVariant = Paleta.tinta2, outline = Paleta.linea,
             error = Paleta.oxido, errorContainer = Paleta.oxido2,
+            // Los contenedores (pestaña activa, chips, riel del deslizador) salían en el lila por defecto de Material.
+            primaryContainer = Paleta.riego2, onPrimaryContainer = Paleta.tinta,
+            secondaryContainer = Paleta.riego2, onSecondaryContainer = Paleta.tinta,
         )
     } else {
         lightColorScheme(
@@ -63,6 +66,9 @@ fun MallaTheme(content: @Composable () -> Unit) {
             background = Paleta.papel, onBackground = Paleta.tinta, surface = Paleta.blanco, onSurface = Paleta.tinta,
             surfaceVariant = Paleta.papel2, onSurfaceVariant = Paleta.tinta2, outline = Paleta.linea,
             error = Paleta.oxido, errorContainer = Paleta.oxido2,
+            // Los contenedores (pestaña activa, chips, riel del deslizador) salían en el lila por defecto de Material.
+            primaryContainer = Paleta.riego2, onPrimaryContainer = Paleta.tinta,
+            secondaryContainer = Paleta.riego2, onSecondaryContainer = Paleta.tinta,
         )
     }
     MaterialTheme(
