@@ -1,80 +1,134 @@
 package app.mallaagricola.ui
 
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.core.view.WindowCompat
+import app.mallaagricola.Apariencia
+import app.mallaagricola.ModoTema
+import app.mallaagricola.R
 import app.mallaagricola.domain.EstadoAsignatura
+import app.mallaagricola.domain.PRESETS
+import app.mallaagricola.domain.PresetId
+import app.mallaagricola.domain.Tonos
+import app.mallaagricola.domain.construirTonos
 import java.util.Locale
 
 /**
- * Paleta de la web (src/index.css), con su variante oscura. Los `*Txt` son los tonos para texto sobre
- * los fondos suaves: los colores base no llegan a 4.5:1 de contraste (WCAG AA) sobre ellos.
- * `oscuro` lo fija `MallaTheme` según el tema del sistema; al cambiarlo Android recrea la actividad.
+ * Paleta de la app: los mismos tokens que la web (papel, tinta, riego…) pero calculados por el motor de temas
+ * (`domain/Tema.kt`) según la paleta elegida y el modo claro/oscuro. Todo par texto/fondo pasa AA por construcción.
+ *   papel = fondo · blanco = tarjeta · tinta/tinta2 = texto · linea = borde · riego = acento (texto/borde)
+ *   brote = aprobado · sol = en curso/aviso · oxido = error · piedra = neutro · plan = planeación
+ * `tonos` es estado de Compose: al cambiar la paleta, todo lo que lee `Paleta` se recompone.
  */
 object Paleta {
+    var tonos: Tonos by mutableStateOf(construirTonos(PRESETS.getValue(PresetId.terracota), false))
     var oscuro = false
-    private fun c(claro: Long, os: Long) = Color(if (oscuro) os else claro)
+    private fun c(hex: String) = Color(0xFF000000 or hex.substring(1).toLong(16))
 
-    val papel get() = c(0xFFEEF0E4, 0xFF151A12)
-    val papel2 get() = c(0xFFE3E7D6, 0xFF1D2419)
-    val tinta get() = c(0xFF1D2419, 0xFFE8ECDC)
-    val tinta2 get() = c(0xFF55604F, 0xFFAAB4A0)
-    val linea get() = c(0xFFC9CFB8, 0xFF35402F)
-    val riego get() = c(0xFF2B6C8C, 0xFF6CB4D6)
-    val riego2 get() = c(0xFFD6E6EE, 0xFF1B3441)
-    val brote get() = c(0xFF4A7C34, 0xFF8CC470)
-    val brote2 get() = c(0xFFDCEBD0, 0xFF22331A)
-    val broteTxt get() = c(0xFF33581F, 0xFF8CC470)
-    val sol get() = c(0xFFC48A15, 0xFFE2B04A)
-    val sol2 get() = c(0xFFF6E7BF, 0xFF3A2D0E)
-    val solTxt get() = c(0xFF7A5000, 0xFFE2B04A)
-    val oxido get() = c(0xFFA33B2C, 0xFFEC8C7C)
-    val oxido2 get() = c(0xFFF1D3CC, 0xFF43211B)
-    val piedra get() = c(0xFF9BA192, 0xFF8D9484)
-    val piedra2 get() = c(0xFFDEE1D6, 0xFF2A3125)
-    val piedraTxt get() = c(0xFF5C6254, 0xFF8D9484)
-    val blanco get() = c(0xFFFAFBF6, 0xFF1F271B)
+    val papel get() = c(tonos.fondo)
+    val papel2 get() = c(tonos.fondo2)
+    val blanco get() = c(tonos.superficie)
+    val tinta get() = c(tonos.texto)
+    val tinta2 get() = c(tonos.texto2)
+    val linea get() = c(tonos.borde)
+    val primario get() = c(tonos.primario)
+    val sobrePrimario get() = c(tonos.sobrePrimario)
+    val riego get() = c(tonos.primarioTxt)
+    val riego2 get() = c(tonos.primarioSuave)
+    val brote get() = c(tonos.exito)
+    val brote2 get() = c(tonos.exitoSuave)
+    val broteTxt get() = c(tonos.exitoTxt)
+    val sol get() = c(tonos.aviso)
+    val sol2 get() = c(tonos.avisoSuave)
+    val solTxt get() = c(tonos.avisoTxt)
+    val oxido get() = c(tonos.peligroTxt)
+    val oxido2 get() = c(tonos.peligroSuave)
+    val piedra get() = c(tonos.neutro)
+    val piedra2 get() = c(tonos.neutroSuave)
+    val piedraTxt get() = c(tonos.neutroTxt)
+    val plan get() = c(tonos.plan)
+    val plan2 get() = c(tonos.planSuave)
+    val planTxt get() = c(tonos.planTxt)
+}
 
-    /** La banda de arriba es oscura en los dos temas (es la identidad de la app), con texto fijo claro. */
-    val encabezado = Color(0xFF1D2419)
-    val sobreEncabezado = Color(0xFFEEF0E4)
-    val sobreEncabezado2 = Color(0xFF9BA192)
+/** Plus Jakarta Sans, la misma fuente que la web. */
+private val Jakarta = FontFamily(
+    Font(R.font.jakarta_regular, FontWeight.Normal),
+    Font(R.font.jakarta_medium, FontWeight.Medium),
+    Font(R.font.jakarta_semibold, FontWeight.SemiBold),
+    Font(R.font.jakarta_bold, FontWeight.Bold),
+)
+
+private fun tipografia(): Typography {
+    val b = Typography()
+    return Typography(
+        displayLarge = b.displayLarge.copy(fontFamily = Jakarta), displayMedium = b.displayMedium.copy(fontFamily = Jakarta),
+        displaySmall = b.displaySmall.copy(fontFamily = Jakarta), headlineLarge = b.headlineLarge.copy(fontFamily = Jakarta),
+        headlineMedium = b.headlineMedium.copy(fontFamily = Jakarta), headlineSmall = b.headlineSmall.copy(fontFamily = Jakarta),
+        titleLarge = b.titleLarge.copy(fontFamily = Jakarta), titleMedium = b.titleMedium.copy(fontFamily = Jakarta),
+        titleSmall = b.titleSmall.copy(fontFamily = Jakarta), bodyLarge = b.bodyLarge.copy(fontFamily = Jakarta),
+        bodyMedium = b.bodyMedium.copy(fontFamily = Jakarta), bodySmall = b.bodySmall.copy(fontFamily = Jakarta),
+        labelLarge = b.labelLarge.copy(fontFamily = Jakarta), labelMedium = b.labelMedium.copy(fontFamily = Jakarta),
+        labelSmall = b.labelSmall.copy(fontFamily = Jakarta),
+    )
 }
 
 @Composable
 fun MallaTheme(content: @Composable () -> Unit) {
-    val oscuro = isSystemInDarkTheme()
+    val oscuro = when (Apariencia.modo) {
+        ModoTema.claro -> false
+        ModoTema.oscuro -> true
+        ModoTema.sistema -> isSystemInDarkTheme()
+    }
+    val tonos = remember(Apariencia.preset, Apariencia.acento, oscuro) { construirTonos(Apariencia.semillas(), oscuro) }
     Paleta.oscuro = oscuro
-    val primary = Paleta.riego
-    val onPrimary = if (oscuro) Paleta.papel else Paleta.blanco
+    if (Paleta.tonos != tonos) Paleta.tonos = tonos
+
+    val vista = LocalView.current
+    SideEffect {
+        val ventana = (vista.context as? Activity)?.window ?: return@SideEffect
+        val controlador = WindowCompat.getInsetsController(ventana, vista)
+        controlador.isAppearanceLightStatusBars = !oscuro
+        controlador.isAppearanceLightNavigationBars = !oscuro
+    }
+
+    val primario = Paleta.primario
+    val sobre = Paleta.sobrePrimario
     val esquema = if (oscuro) {
         darkColorScheme(
-            primary = primary, onPrimary = onPrimary, secondary = Paleta.brote,
+            primary = primario, onPrimary = sobre, secondary = Paleta.brote,
             background = Paleta.papel, onBackground = Paleta.tinta, surface = Paleta.blanco, onSurface = Paleta.tinta,
             surfaceVariant = Paleta.papel2, onSurfaceVariant = Paleta.tinta2, outline = Paleta.linea,
             error = Paleta.oxido, errorContainer = Paleta.oxido2,
-            // Los contenedores (pestaña activa, chips, riel del deslizador) salían en el lila por defecto de Material.
-            primaryContainer = Paleta.riego2, onPrimaryContainer = Paleta.tinta,
-            secondaryContainer = Paleta.riego2, onSecondaryContainer = Paleta.tinta,
+            primaryContainer = Paleta.riego2, onPrimaryContainer = Paleta.riego,
+            secondaryContainer = Paleta.riego2, onSecondaryContainer = Paleta.riego,
         )
     } else {
         lightColorScheme(
-            primary = primary, onPrimary = onPrimary, secondary = Paleta.brote,
+            primary = primario, onPrimary = sobre, secondary = Paleta.brote,
             background = Paleta.papel, onBackground = Paleta.tinta, surface = Paleta.blanco, onSurface = Paleta.tinta,
             surfaceVariant = Paleta.papel2, onSurfaceVariant = Paleta.tinta2, outline = Paleta.linea,
             error = Paleta.oxido, errorContainer = Paleta.oxido2,
-            // Los contenedores (pestaña activa, chips, riel del deslizador) salían en el lila por defecto de Material.
-            primaryContainer = Paleta.riego2, onPrimaryContainer = Paleta.tinta,
-            secondaryContainer = Paleta.riego2, onSecondaryContainer = Paleta.tinta,
+            primaryContainer = Paleta.riego2, onPrimaryContainer = Paleta.riego,
+            secondaryContainer = Paleta.riego2, onSecondaryContainer = Paleta.riego,
         )
     }
-    MaterialTheme(
-        colorScheme = esquema,
-        content = content,
-    )
+    MaterialTheme(colorScheme = esquema, typography = tipografia(), content = content)
 }
 
 /** Color de fondo y de texto de cada estado de una asignatura (como las etiquetas de la web). */

@@ -59,6 +59,7 @@ fun AjustesScreen(estado: EstadoApp, vm: AppViewModel, onIniciarSesion: () -> Un
         )
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AparienciaCard()
         Text("Metas", fontWeight = FontWeight.SemiBold)
         CampoNumero("Meta de PAPA", c.metaPapa.toString()) { v -> v.toDoubleOrNull()?.takeIf { it in 0.0..5.0 }?.let { n -> vm.configurar { it.copy(metaPapa = n) } } }
         CampoNumero("Nota supuesta para lo planeado", c.notaSup.toString()) { v -> v.toDoubleOrNull()?.takeIf { it in 0.0..5.0 }?.let { n -> vm.configurar { it.copy(notaSup = n) } } }

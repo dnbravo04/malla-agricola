@@ -49,7 +49,7 @@ export function Planeador() {
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <div className="mb-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-0.5 block text-xs text-tinta-2" title="El reglamento no fija un máximo; este tope es tuyo">

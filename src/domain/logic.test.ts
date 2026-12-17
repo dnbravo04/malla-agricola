@@ -890,7 +890,7 @@ describe('regla 10 — contraste con el SIA (captura del 17-dic-2026)', () => {
     '1000044': reg('aprobada', null, { val: true }), '1000045': reg('aprobada', null, { val: true }),
     '1000046': reg('aprobada', null, { val: true }), '1000047': reg('aprobada', null, { val: true }),
     '1000001': reg('reprobada', 2.8),
-    '2015958': reg('curso'), '1000004': reg('curso'), '1000024': reg('curso'),
+    '2015958': reg('curso', null), '1000004': reg('curso', null), '1000024': reg('curso', null),
   }
 
   it('el adicional cuenta la nivelación: 2 × 24 = 48, igual que el SIA', () => {

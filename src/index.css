@@ -1,77 +1,74 @@
 @import "tailwindcss";
 
-/* Paleta del prototipo, mapeada como tokens de color de Tailwind (bg-papel, text-riego, border-oxido, etc.). */
-@theme {
-  --color-papel: #eef0e4;
-  --color-papel-2: #e3e7d6;
-  --color-tinta: #1d2419;
-  --color-tinta-2: #55604f;
-  --color-linea: #c9cfb8;
-  --color-surco: #6b4f2a;
-  --color-riego: #2b6c8c;
-  --color-riego-2: #d6e6ee;
-  --color-brote: #4a7c34;
-  --color-brote-2: #dcebd0;
-  --color-sol: #c48a15;
-  --color-sol-2: #f6e7bf;
-  --color-oxido: #a33b2c;
-  --color-oxido-2: #f1d3cc;
-  --color-piedra: #9ba192;
-  --color-piedra-2: #dee1d6;
-  --color-blanco: #fafbf6;
-  --color-plan: #7b5ea7;
-  --color-plan-2: #e6dff2;
-  /* Variantes de texto: los colores base de arriba (bordes, barras, fondos) no llegan a 4.5:1 sobre sus fondos suaves. */
-  --color-brote-txt: #33581f;
-  --color-sol-txt: #7a5000;
-  --color-plan-txt: #5d4287;
-  --color-piedra-txt: #5c6254;
+/* Plus Jakarta Sans, variable, autoalojada (sin pedir nada a Google; funciona sin conexión). */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('/fonts/PlusJakartaSans-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
 
-  --font-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+/*
+ * Los nombres de token (papel, tinta, riego…) se conservan para no tocar cada componente, pero sus
+ * valores ya no son fijos: src/lib/aplicarTema.ts los calcula (claro/oscuro y paleta elegida) y los
+ * escribe en las variables --t-*. Todo par texto/fondo pasa AA por construcción (src/lib/tema.ts).
+ *   papel = fondo · papel-2 = fondo hundido · blanco = tarjeta · tinta/tinta-2 = texto · linea = borde
+ *   riego = acento (como texto/borde) · brote = aprobado · sol = en curso/aviso · oxido = error
+ *   piedra = neutro · plan = planeación · surco = dato informativo (meta)
+ */
+@theme inline {
+  --color-papel: var(--t-fondo);
+  --color-papel-2: var(--t-fondo2);
+  --color-blanco: var(--t-superficie);
+  --color-tinta: var(--t-texto);
+  --color-tinta-2: var(--t-texto2);
+  --color-linea: var(--t-borde);
+  --color-primario: var(--t-primario);
+  --color-sobre-primario: var(--t-sobre-primario);
+  --color-riego: var(--t-primario-txt);
+  --color-riego-2: var(--t-primario-suave);
+  --color-brote: var(--t-exito);
+  --color-brote-2: var(--t-exito-suave);
+  --color-brote-txt: var(--t-exito-txt);
+  --color-sol: var(--t-aviso);
+  --color-sol-2: var(--t-aviso-suave);
+  --color-sol-txt: var(--t-aviso-txt);
+  --color-oxido: var(--t-peligro-txt);
+  --color-oxido-2: var(--t-peligro-suave);
+  --color-piedra: var(--t-neutro);
+  --color-piedra-2: var(--t-neutro-suave);
+  --color-piedra-txt: var(--t-neutro-txt);
+  --color-plan: var(--t-plan);
+  --color-plan-2: var(--t-plan-suave);
+  --color-plan-txt: var(--t-plan-txt);
+  --color-surco: var(--t-info-txt);
+
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radius-tarjeta: 1rem;
+  --shadow-tarjeta: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px -6px rgb(0 0 0 / 0.1);
 }
 
 body {
   background-color: var(--color-papel);
   color: var(--color-tinta);
   font-family: var(--font-sans);
-}
-
-/* Modo oscuro: los mismos tokens con valores propios (todos los pares de texto/fondo pasan 4.5:1). */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-papel: #151a12;
-    --color-papel-2: #1d2419;
-    --color-tinta: #e8ecdc;
-    --color-tinta-2: #aab4a0;
-    --color-linea: #35402f;
-    --color-surco: #b8935a;
-    --color-riego: #6cb4d6;
-    --color-riego-2: #1b3441;
-    --color-brote: #8cc470;
-    --color-brote-2: #22331a;
-    --color-sol: #e2b04a;
-    --color-sol-2: #3a2d0e;
-    --color-oxido: #ec8c7c;
-    --color-oxido-2: #43211b;
-    --color-piedra: #8d9484;
-    --color-piedra-2: #2a3125;
-    --color-blanco: #1f271b;
-    --color-plan: #b79ee0;
-    --color-plan-2: #2e2540;
-    --color-brote-txt: #8cc470;
-    --color-sol-txt: #e2b04a;
-    --color-plan-txt: #b79ee0;
-    --color-piedra-txt: #8d9484;
-  }
+  font-feature-settings: 'tnum' 1;
+  -webkit-font-smoothing: antialiased;
 }
 
 :root {
   color-scheme: light dark;
 }
+:root[data-modo='claro'] {
+  color-scheme: light;
+}
+:root[data-modo='oscuro'] {
+  color-scheme: dark;
+}
 
 /* Foco visible para quien navega con teclado, y manita en todo lo que se pulsa. */
 :focus-visible {
-  outline: 2px solid var(--color-riego);
+  outline: 2px solid var(--color-primario);
   outline-offset: 2px;
 }
 button,
@@ -112,4 +109,31 @@ button:disabled {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Animaciones: entrada de pantalla, hoja inferior y trazo del anillo. Reducir movimiento las apaga (regla de arriba). */
+@keyframes entrada {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes hoja {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes trazo {
+  from {
+    stroke-dasharray: 0 1000;
+  }
+}
+.entrada {
+  animation: entrada 220ms ease-out;
+}
+.hoja-entrada {
+  animation: hoja 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.anillo-tramo {
+  animation: trazo 800ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

@@ -41,7 +41,7 @@ export function PeriodoCard({
   const candidatas = candidatasParaPeriodo(todas, historial, todosLosPeriodos, indice, overrides)
 
   return (
-    <div className="flex min-h-[150px] flex-col gap-1.5 rounded-lg border border-linea bg-blanco p-2.5">
+    <div className="flex min-h-[150px] flex-col gap-1.5 rounded-2xl border border-linea bg-blanco shadow-tarjeta p-2.5">
       <h3 className="flex items-center justify-between gap-1 text-sm">
         <input
           value={nombre.borrador}
