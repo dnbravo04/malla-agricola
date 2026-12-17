@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -18,9 +20,21 @@ android {
         versionName = "0.1.0"
     }
 
+    // Firma de versión final: lee android/keystore.properties (no se sube a git). Sin ese archivo, release sale sin firmar.
+    val clave = Properties().apply { file("../keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+    signingConfigs {
+        if (clave.isNotEmpty()) create("release") {
+            storeFile = file(clave.getProperty("storeFile"))
+            storePassword = clave.getProperty("storePassword")
+            keyAlias = clave.getProperty("keyAlias")
+            keyPassword = clave.getProperty("keyPassword")
+        }
+    }
     buildTypes {
         release {
+            // Sin R8: ahorra poco en una app de un usuario y evita romper serialización/Firebase sin poder probarlo a fondo.
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
