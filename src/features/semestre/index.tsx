@@ -53,7 +53,7 @@ export function Semestre() {
         redondeo.
       </p>
 
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <div className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
           <div>
             <b className="text-base">{fmt(papaHoy.papa)}</b> PAPA hoy
@@ -76,7 +76,7 @@ export function Semestre() {
         const claseMeta = claseNecesidad(pr.notaRequeridaMeta)
 
         return (
-          <div key={x.c} className="rounded-lg border border-linea bg-blanco p-3.5">
+          <div key={x.c} className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
             <h2 className="flex items-center gap-2 text-base font-semibold">
               {x.n} <span className="rounded bg-papel-2 px-1.5 py-0.5 text-xs font-normal text-tinta-2">{x.cr} cr</span>
             </h2>

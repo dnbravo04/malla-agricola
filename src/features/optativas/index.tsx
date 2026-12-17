@@ -11,7 +11,7 @@ export function Optativas() {
 
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">Comparador de optativas</h2>
         <p className="mt-1 text-xs text-tinta-2">
           Cada opción cumple el mismo espacio; lo que cambia es qué te destraba y qué tanto te sirve. Al elegir,
@@ -49,7 +49,7 @@ export function Optativas() {
         })}
       </div>
 
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">
           Libre elección: {cr.aprobados}
           {cr.enCurso > 0 && ` +${cr.enCurso} en curso`}

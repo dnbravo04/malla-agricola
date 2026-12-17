@@ -110,3 +110,30 @@ button:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* Animaciones: entrada de pantalla, hoja inferior y trazo del anillo. Reducir movimiento las apaga (regla de arriba). */
+@keyframes entrada {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes hoja {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes trazo {
+  from {
+    stroke-dasharray: 0 1000;
+  }
+}
+.entrada {
+  animation: entrada 220ms ease-out;
+}
+.hoja-entrada {
+  animation: hoja 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.anillo-tramo {
+  animation: trazo 800ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}

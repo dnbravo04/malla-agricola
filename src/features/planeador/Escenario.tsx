@@ -32,7 +32,7 @@ export function Escenario({
 
   if (!x) {
     return (
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">¿Y si pierdo…?</h2>
         <p className="mt-1 text-sm text-tinta-2">No hay materias en curso ni planeadas.</p>
       </div>
@@ -47,7 +47,7 @@ export function Escenario({
   const indicePlan = plan.findIndex((s) => s.c.includes(x.c))
 
   return (
-    <div className="rounded-lg border border-linea bg-blanco p-3.5">
+    <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
       <h2 className="text-base font-semibold">¿Y si pierdo…?</h2>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div>

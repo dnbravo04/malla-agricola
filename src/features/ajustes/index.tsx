@@ -13,6 +13,7 @@ import { useAppState } from '../../storage/AppStateContext'
 import { borrarDatosLocales } from '../../storage/idb'
 import type { DatosLocales } from '../../storage/migracion'
 import { guardarRespaldo, listarRespaldos, type Respaldo } from '../../storage/respaldo'
+import { Apariencia } from './Apariencia'
 import { NotificacionesToggle } from './NotificacionesToggle'
 
 export function Ajustes() {
@@ -165,8 +166,9 @@ export function Ajustes() {
 
   return (
     <section className="flex flex-col gap-4">
+      <Apariencia />
       {usuario && (
-        <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
           <h2 className="text-base font-semibold">Cuenta</h2>
           <p className="mt-1 text-sm text-tinta-2">
             Sesión iniciada como <b>{usuario.email}</b>. Tus datos viven en la nube; este dispositivo también guarda una
@@ -186,7 +188,7 @@ export function Ajustes() {
         </div>
       )}
 
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">Cupo de créditos</h2>
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Campo label="Cupo total según SIA (referencia)" draft={cupo} />
@@ -249,7 +251,7 @@ export function Ajustes() {
         </p>
       </div>
 
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">Agregar asignatura (libre elección, optativa, profundización)</h2>
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div>
@@ -317,7 +319,7 @@ export function Ajustes() {
         )}
       </div>
 
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">Editar prerrequisitos</h2>
         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr_auto]">
           <div>
@@ -357,7 +359,7 @@ export function Ajustes() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">Exportar historial</h2>
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" onClick={descargarCsv} className="rounded-md border border-tinta px-3 py-1.5 text-sm">
@@ -369,7 +371,7 @@ export function Ajustes() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">Respaldo</h2>
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" onClick={exportar} className="rounded-md border border-tinta px-3 py-1.5 text-sm">

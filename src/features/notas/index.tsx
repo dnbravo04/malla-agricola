@@ -69,7 +69,7 @@ export function Notas() {
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
         <AvisoPapa real={p.papa} proyectado={hayProyeccion ? pp.papa : null} />
-        <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
           <h2 className="text-base font-semibold">Promedios</h2>
           <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
             <div>
@@ -106,7 +106,7 @@ export function Notas() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
           <h2 className="text-base font-semibold">Meta: PAPA {meta.toFixed(1)}</h2>
           <p className="mt-1.5 text-sm">{mensaje}</p>
           <table className="mt-2 w-full text-sm">
@@ -133,7 +133,7 @@ export function Notas() {
       </div>
 
       <div className="flex flex-col gap-4">
-        <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
           <h2 className="text-base font-semibold">PAPA en el tiempo</h2>
           <PapaChart puntos={puntos} metaPapa={meta} />
           <p className="mt-1 text-xs text-tinta-2">
@@ -142,7 +142,7 @@ export function Notas() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-linea bg-blanco p-3.5">
+        <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
           <h2 className="text-base font-semibold">Historial con nota</h2>
           {filas.length === 0 ? (
             <p className="mt-1.5 text-sm text-tinta-2">Todavía no has registrado ninguna asignatura.</p>
@@ -179,7 +179,7 @@ export function Notas() {
         </div>
 
         {plan.valor.snapshotsPapa.length > 0 && (
-          <div className="rounded-lg border border-linea bg-blanco p-3.5">
+          <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
             <h2 className="text-base font-semibold">Historial de PAPA por periodo cerrado</h2>
             <p className="mt-1 text-xs text-tinta-2">
               Una foto fija de cuando cerraste cada periodo — no se recalcula aunque después edites una nota vieja.

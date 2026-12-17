@@ -34,7 +34,7 @@ export function EscenarioSemestre({
   const alerta = alertaPapa(r.papaRealSiReprueba, null)
 
   return (
-    <div className="rounded-lg border border-linea bg-blanco p-3.5">
+    <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
       <h2 className="text-base font-semibold">¿Y si repruebo todo lo de este semestre?</h2>
       <p className="mt-1 text-xs text-tinta-2">
         El peor caso: {nombres.join(', ')} ({r.creditos} cr) terminan reprobadas.

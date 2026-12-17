@@ -46,7 +46,7 @@ export function Horario() {
 
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">Semana</h2>
         {sinDia > 0 ? (
           <p className="mb-2 mt-1 text-sm text-tinta-2">
@@ -138,7 +138,7 @@ export function Horario() {
         </details>
       </div>
 
-      <div className="rounded-lg border border-linea bg-blanco p-3.5">
+      <div className="rounded-2xl border border-linea bg-blanco shadow-tarjeta p-3.5">
         <h2 className="text-base font-semibold">Próximas fechas</h2>
         {fechas.length === 0 ? (
           <p className="mt-1.5 text-sm text-tinta-2">Ponle fecha a las evaluaciones en "Semestre en curso" y aparecen aquí.</p>
